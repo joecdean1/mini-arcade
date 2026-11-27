@@ -12,34 +12,45 @@
     })();
   </script>
 </head>
-<body>
-  <header class="topbar">
-    <a href="index.html" class="brand">
-      <span class="brand-mark">🕹️</span>
-      <span>Arcade</span>
-      <span id="game-count" class="badge">0 games</span>
-    </a>
+<body class="has-backdrop">
+  <canvas id="bg-canvas" class="bg-canvas" aria-hidden="true"></canvas>
+  <div class="bg-vignette" aria-hidden="true"></div>
 
-    <button id="theme-toggle" class="btn" title="Switch light or dark theme">Light Mode</button>
-  </header>
+  <div class="page-layer">
+    <header class="topbar">
+      <a href="index.html" class="brand">
+        <span class="brand-mark">🕹️</span>
+        <span>Arcade</span>
+        <span id="game-count" class="badge">0 games</span>
+      </a>
 
-  <main class="container">
-    <section class="hero">
-      <div class="arcade-eyebrow">FREE PLAY · PLAYER 1 &amp; 2</div>
-      <h1 class="arcade-title">Joe &amp; Kim's Arcade</h1>
-      <p>Pick a cabinet and jump right in.</p>
-    </section>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button id="scene-toggle" class="scene-btn" title="Switch cosmic backdrop scene">
+          <span class="scene-dot" aria-hidden="true"></span>
+          <span id="scene-name">Binary Sunset</span>
+        </button>
+        <button id="theme-toggle" class="btn" title="Switch light or dark theme">Light Mode</button>
+      </div>
+    </header>
 
-    <section id="filter-bar" class="toolbar" style="display:none;">
-      <div id="category-pills" class="pills"></div>
-      <input id="search-input" class="search-input" type="search" placeholder="Search games..." aria-label="Search games" />
-    </section>
+    <main class="container">
+      <section class="hero">
+        <div class="arcade-eyebrow">FREE PLAY · PLAYER 1 &amp; 2</div>
+        <h1 class="arcade-title">Joe &amp; Kim's Arcade</h1>
+        <p>Pick a cabinet and jump right in.</p>
+      </section>
 
-    <section id="games-grid" class="grid"></section>
-    <div id="empty-state" class="empty-state" style="display:none;">
-      No games match that search.
-    </div>
-  </main>
+      <section id="filter-bar" class="toolbar" style="display:none;">
+        <div id="category-pills" class="pills"></div>
+        <input id="search-input" class="search-input" type="search" placeholder="Search games..." aria-label="Search games" />
+      </section>
+
+      <section id="games-grid" class="grid"></section>
+      <div id="empty-state" class="empty-state" style="display:none;">
+        No games match that search.
+      </div>
+    </main>
+  </div>
 
   <script src="games.js"></script>
   <script>
@@ -72,7 +83,6 @@
 
       countEl.textContent = `${games.length} ${games.length === 1 ? 'game' : 'games'}`;
 
-      // Only show category/search bar once the shelf has 3+ games
       const categories = ['All', ...new Set(games.map(g => g.category))];
       if (games.length >= 3) {
         filterBar.style.display = 'flex';
@@ -146,6 +156,543 @@
 
       renderPills();
       renderGames();
+
+      // ================================================================
+      // Romantic Sci-Fi Cosmic Backdrop Engine (5 Auto-Cycling Scenes)
+      // ================================================================
+      const bgCanvas = document.getElementById('bg-canvas');
+      const ctx = bgCanvas.getContext('2d');
+      const sceneToggle = document.getElementById('scene-toggle');
+      const sceneNameEl = document.getElementById('scene-name');
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resizeBg() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        bgCanvas.width = Math.floor(W * dpr);
+        bgCanvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resizeBg();
+      window.addEventListener('resize', resizeBg);
+
+      // Shared starfield & drifting nodes
+      const stars = Array.from({ length: 135 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.5 + Math.random() * 1.5,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.7 + Math.random() * 1.8,
+        tint: ['#ffffff', '#fbcfe8', '#c7d2fe', '#fde68a', '#a5f3fc'][Math.floor(Math.random() * 5)]
+      }));
+
+      const drifters = Array.from({ length: 34 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        vx: (Math.random() - 0.5) * 0.016,
+        vy: (Math.random() - 0.5) * 0.014,
+        r: 1.4 + Math.random() * 1.8,
+        warm: Math.random() > 0.45
+      }));
+
+      const embers = Array.from({ length: 42 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        vy: 0.018 + Math.random() * 0.032,
+        sway: Math.random() * Math.PI * 2,
+        r: 1 + Math.random() * 2.2
+      }));
+
+      const shootingStars = [];
+      let shootTimer = 2.4;
+
+      function isLightTheme() {
+        return (document.documentElement.getAttribute('data-theme') || 'dark') === 'light';
+      }
+
+      function drawStars(t, alpha, light) {
+        ctx.save();
+        for (const s of stars) {
+          const twinkle = 0.45 + 0.55 * Math.sin(t * s.speed + s.phase);
+          ctx.globalAlpha = alpha * twinkle * (light ? 0.35 : 0.85);
+          ctx.fillStyle = light ? '#6366f1' : s.tint;
+          ctx.beginPath();
+          ctx.arc(s.x * W, s.y * H * 0.82, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Scene 1: Binary Sunset (Twin Moons over Twilight Horizon)
+      function drawBinarySunset(t, alpha, light) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        if (light) {
+          sky.addColorStop(0, '#e0e7ff');
+          sky.addColorStop(0.45, '#f5d0fe');
+          sky.addColorStop(0.76, '#fed7aa');
+          sky.addColorStop(1, '#e9d5ff');
+        } else {
+          sky.addColorStop(0, '#070918');
+          sky.addColorStop(0.42, '#1c1238');
+          sky.addColorStop(0.72, '#5a1e4c');
+          sky.addColorStop(0.84, '#9b3556');
+          sky.addColorStop(1, '#120b24');
+        }
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        drawStars(t, alpha * 0.85, light);
+
+        const horizonY = H * 0.74;
+
+        // Primary warm rose-gold moon
+        const m1x = W * 0.62 + Math.sin(t * 0.12) * 14;
+        const m1y = horizonY - Math.min(W, H) * 0.16;
+        const m1r = Math.min(W, H) * 0.12;
+
+        const halo1 = ctx.createRadialGradient(m1x, m1y, m1r * 0.3, m1x, m1y, m1r * 2.8);
+        halo1.addColorStop(0, light ? 'rgba(251,146,60,0.45)' : 'rgba(251,146,120,0.42)');
+        halo1.addColorStop(0.5, light ? 'rgba(244,114,182,0.22)' : 'rgba(236,72,153,0.18)');
+        halo1.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo1;
+        ctx.beginPath();
+        ctx.arc(m1x, m1y, m1r * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        const orb1 = ctx.createLinearGradient(m1x, m1y - m1r, m1x, m1y + m1r);
+        orb1.addColorStop(0, '#fde68a');
+        orb1.addColorStop(0.55, '#fb7185');
+        orb1.addColorStop(1, '#c026d3');
+        ctx.fillStyle = orb1;
+        ctx.beginPath();
+        ctx.arc(m1x, m1y, m1r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Companion violet-cyan moon (couple's twin moon!)
+        const m2x = W * 0.44 + Math.cos(t * 0.15) * 10;
+        const m2y = horizonY - Math.min(W, H) * 0.27;
+        const m2r = Math.min(W, H) * 0.056;
+
+        const halo2 = ctx.createRadialGradient(m2x, m2y, m2r * 0.2, m2x, m2y, m2r * 3.0);
+        halo2.addColorStop(0, 'rgba(165,180,252,0.42)');
+        halo2.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo2;
+        ctx.beginPath();
+        ctx.arc(m2x, m2y, m2r * 3.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const orb2 = ctx.createLinearGradient(m2x - m2r, m2y - m2r, m2x + m2r, m2y + m2r);
+        orb2.addColorStop(0, '#e0f2fe');
+        orb2.addColorStop(0.6, '#a5b4fc');
+        orb2.addColorStop(1, '#7c3aed');
+        ctx.fillStyle = orb2;
+        ctx.beginPath();
+        ctx.arc(m2x, m2y, m2r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Shimmering horizon reflection sea
+        const sea = ctx.createLinearGradient(0, horizonY, 0, H);
+        sea.addColorStop(0, light ? 'rgba(244,114,182,0.22)' : 'rgba(26,12,48,0.88)');
+        sea.addColorStop(1, light ? 'rgba(199,210,254,0.35)' : 'rgba(9,10,24,0.98)');
+        ctx.fillStyle = sea;
+        ctx.fillRect(0, horizonY, W, H - horizonY);
+
+        // Glowing horizon line + gentle shimmer bars
+        ctx.strokeStyle = light ? 'rgba(219,39,119,0.35)' : 'rgba(251,146,180,0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY);
+        ctx.lineTo(W, horizonY);
+        ctx.stroke();
+
+        for (let i = 0; i < 16; i++) {
+          const frac = (i + 0.5) / 16;
+          const ry = horizonY + Math.pow(frac, 1.65) * (H - horizonY);
+          const rw = (1 - frac * 0.55) * m1r * 2.4 + Math.sin(t * 2.2 + i) * 18;
+          ctx.fillStyle = light ? 'rgba(244,114,182,0.22)' : 'rgba(251,113,133,0.24)';
+          ctx.fillRect(m1x - rw * 0.5, ry, rw, 2);
+        }
+
+        ctx.restore();
+      }
+
+      // Scene 2: Aurora Drift (Silk Cosmic Ribbons + Shooting Stars)
+      function drawAuroraDrift(t, alpha, light) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        const bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
+        if (light) {
+          bg.addColorStop(0, '#ecfeff');
+          bg.addColorStop(0.5, '#ede9fe');
+          bg.addColorStop(1, '#fce7f3');
+        } else {
+          bg.addColorStop(0, '#040814');
+          bg.addColorStop(0.5, '#0b142c');
+          bg.addColorStop(1, '#1a0f2e');
+        }
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        drawStars(t, alpha, light);
+
+        const ribbons = [
+          { yBase: H * 0.30, amp: 52, freq: 0.0028, speed: 0.42, c1: 'rgba(45,212,191,0.26)', c2: 'rgba(129,140,248,0.02)' },
+          { yBase: H * 0.44, amp: 66, freq: 0.0022, speed: -0.34, c1: 'rgba(244,114,182,0.24)', c2: 'rgba(168,85,247,0.02)' },
+          { yBase: H * 0.56, amp: 44, freq: 0.0034, speed: 0.28, c1: 'rgba(167,139,250,0.22)', c2: 'rgba(56,189,248,0.02)' }
+        ];
+
+        for (const rb of ribbons) {
+          ctx.beginPath();
+          ctx.moveTo(0, rb.yBase);
+          for (let x = 0; x <= W; x += 28) {
+            const y = rb.yBase
+              + Math.sin(x * rb.freq + t * rb.speed) * rb.amp
+              + Math.cos(x * rb.freq * 1.9 - t * rb.speed * 0.7) * (rb.amp * 0.45);
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(W, rb.yBase - 190);
+          ctx.lineTo(0, rb.yBase - 190);
+          ctx.closePath();
+
+          const grad = ctx.createLinearGradient(0, rb.yBase + rb.amp, 0, rb.yBase - 190);
+          grad.addColorStop(0, rb.c1);
+          grad.addColorStop(1, rb.c2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+        }
+
+        // Gentle shooting stars
+        for (const st of shootingStars) {
+          const tailX = st.x - st.vx * 0.14;
+          const tailY = st.y - st.vy * 0.14;
+          const sg = ctx.createLinearGradient(st.x, st.y, tailX, tailY);
+          sg.addColorStop(0, light ? 'rgba(99,102,241,0.85)' : 'rgba(255,255,255,0.92)');
+          sg.addColorStop(0.4, 'rgba(244,114,182,0.45)');
+          sg.addColorStop(1, 'rgba(244,114,182,0)');
+          ctx.strokeStyle = sg;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(st.x, st.y);
+          ctx.lineTo(tailX, tailY);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      // Scene 3: Starlight Nebula (Twin Orbiting Comets in Rose-Violet Space)
+      function drawStarlightNebula(t, alpha, light) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        if (light) {
+          bg.addColorStop(0, '#fdf2f8');
+          bg.addColorStop(0.5, '#ede9fe');
+          bg.addColorStop(1, '#e0f2fe');
+        } else {
+          bg.addColorStop(0, '#090617');
+          bg.addColorStop(0.5, '#170c2e');
+          bg.addColorStop(1, '#091126');
+        }
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        const clouds = [
+          { x: W * (0.28 + Math.sin(t * 0.14) * 0.06), y: H * (0.34 + Math.cos(t * 0.11) * 0.05), r: Math.max(W, H) * 0.42, c: light ? 'rgba(244,114,182,0.22)' : 'rgba(236,72,153,0.22)' },
+          { x: W * (0.72 + Math.cos(t * 0.12) * 0.06), y: H * (0.62 + Math.sin(t * 0.13) * 0.05), r: Math.max(W, H) * 0.44, c: light ? 'rgba(129,140,248,0.22)' : 'rgba(99,102,241,0.24)' },
+          { x: W * (0.50 + Math.sin(t * 0.10) * 0.07), y: H * (0.48 + Math.cos(t * 0.09) * 0.05), r: Math.max(W, H) * 0.32, c: light ? 'rgba(251,191,36,0.16)' : 'rgba(251,146,60,0.14)' }
+        ];
+
+        for (const cl of clouds) {
+          const g = ctx.createRadialGradient(cl.x, cl.y, 0, cl.x, cl.y, cl.r);
+          g.addColorStop(0, cl.c);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        drawStars(t, alpha * 0.9, light);
+
+        // Twin glowing orbits dancing gently around center
+        const cx = W * 0.5;
+        const cy = H * 0.52;
+        const rx = Math.min(W * 0.36, 360);
+        const ry = Math.min(H * 0.28, 190);
+
+        for (let c = 0; c < 2; c++) {
+          const baseAng = t * 0.42 + c * Math.PI;
+          const color = c === 0 ? '#f472b6' : '#38bdf8';
+          for (let step = 0; step < 26; step++) {
+            const ang = baseAng - step * 0.055;
+            const px = cx + Math.cos(ang) * rx;
+            const py = cy + Math.sin(ang) * ry;
+            const frac = 1 - step / 26;
+            ctx.fillStyle = color;
+            ctx.globalAlpha = alpha * frac * (step === 0 ? 0.95 : 0.32);
+            ctx.beginPath();
+            ctx.arc(px, py, step === 0 ? 4.5 : 1.5 + frac * 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      }
+
+      // Scene 4: Midnight Horizon (Synthwave Retro-Romance Grid + Floating Embers)
+      function drawMidnightHorizon(t, alpha, light) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        const horizonY = H * 0.62;
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        if (light) {
+          sky.addColorStop(0, '#e0e7ff');
+          sky.addColorStop(0.55, '#fce7f3');
+          sky.addColorStop(1, '#ede9fe');
+        } else {
+          sky.addColorStop(0, '#070615');
+          sky.addColorStop(0.55, '#25103d');
+          sky.addColorStop(0.64, '#581c5c');
+          sky.addColorStop(1, '#0b0618');
+        }
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        drawStars(t, alpha * 0.75, light);
+
+        // Glowing synthwave sun framed nicely to the right of center cards
+        const sunR = Math.min(W, H) * 0.145;
+        const sunX = W * 0.78;
+        const sunY = horizonY - sunR * 0.25;
+        const sunGrad = ctx.createLinearGradient(sunX, sunY - sunR, sunX, sunY + sunR);
+        sunGrad.addColorStop(0, '#fde047');
+        sunGrad.addColorStop(0.5, '#f472b6');
+        sunGrad.addColorStop(1, '#9333ea');
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, horizonY);
+        ctx.clip();
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Retro scanline slices through lower half of sun
+        ctx.fillStyle = light ? 'rgba(252,231,243,0.75)' : 'rgba(37,16,61,0.78)';
+        for (let s = 0; s < 5; s++) {
+          const sy = sunY + sunR * (0.1 + s * 0.16);
+          ctx.fillRect(sunX - sunR, sy, sunR * 2, 2 + s * 1.1);
+        }
+        ctx.restore();
+
+        // Perspective neon floor grid
+        ctx.save();
+        ctx.strokeStyle = light ? 'rgba(147,51,234,0.22)' : 'rgba(244,114,182,0.28)';
+        ctx.lineWidth = 1;
+
+        // Horizontal scrolling depth lines
+        const scroll = (t * 0.35) % 1;
+        for (let i = 0; i < 14; i++) {
+          const p = (i + scroll) / 14;
+          const y = horizonY + Math.pow(p, 2.2) * (H - horizonY);
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+          ctx.stroke();
+        }
+
+        // Radial perspective spokes
+        for (let k = -8; k <= 8; k++) {
+          ctx.beginPath();
+          ctx.moveTo(W * 0.5 + k * 28, horizonY);
+          ctx.lineTo(W * 0.5 + k * W * 0.22, H);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Rising neon firefly embers
+        for (const em of embers) {
+          const ex = (em.x * W + Math.sin(t * 1.2 + em.sway) * 24 + W) % W;
+          const ey = ((em.y - t * em.vy) % 1 + 1) % 1 * H;
+          ctx.fillStyle = em.r > 2 ? '#f472b6' : '#fbbf24';
+          ctx.globalAlpha = alpha * (0.35 + 0.45 * Math.sin(t * 3 + em.sway));
+          ctx.beginPath();
+          ctx.arc(ex, ey, em.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      // Scene 5: Constellation Drift (Warm & Cool Stars Linking Gently)
+      function drawConstellationDrift(t, alpha, light) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        const bg = ctx.createRadialGradient(W * 0.5, H * 0.3, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.85);
+        if (light) {
+          bg.addColorStop(0, '#fdf4ff');
+          bg.addColorStop(0.55, '#eef2ff');
+          bg.addColorStop(1, '#e0e7ff');
+        } else {
+          bg.addColorStop(0, '#191336');
+          bg.addColorStop(0.55, '#0c1026');
+          bg.addColorStop(1, '#060814');
+        }
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        drawStars(t, alpha * 0.55, light);
+
+        const maxDist = Math.min(185, Math.max(125, W * 0.15));
+        for (let i = 0; i < drifters.length; i++) {
+          const a = drifters[i];
+          const ax = a.x * W;
+          const ay = a.y * H;
+
+          for (let j = i + 1; j < drifters.length; j++) {
+            const b = drifters[j];
+            const bx = b.x * W;
+            const by = b.y * H;
+            const d = Math.hypot(ax - bx, ay - by);
+            if (d < maxDist) {
+              const strength = (1 - d / maxDist) * 0.42;
+              ctx.strokeStyle = (a.warm !== b.warm)
+                ? (light ? `rgba(219,39,119,${strength})` : `rgba(244,114,182,${strength})`)
+                : (light ? `rgba(79,70,229,${strength * 0.8})` : `rgba(129,140,248,${strength})`);
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(ax, ay);
+              ctx.lineTo(bx, by);
+              ctx.stroke();
+            }
+          }
+        }
+
+        for (const d of drifters) {
+          const dx = d.x * W;
+          const dy = d.y * H;
+          const col = d.warm ? '#f472b6' : '#818cf8';
+          ctx.fillStyle = col;
+          ctx.globalAlpha = alpha * 0.25;
+          ctx.beginPath();
+          ctx.arc(dx, dy, d.r * 3.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = alpha * 0.9;
+          ctx.beginPath();
+          ctx.arc(dx, dy, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      const SCENES = [
+        { name: 'Binary Sunset', draw: drawBinarySunset },
+        { name: 'Aurora Drift', draw: drawAuroraDrift },
+        { name: 'Starlight Nebula', draw: drawStarlightNebula },
+        { name: 'Midnight Horizon', draw: drawMidnightHorizon },
+        { name: 'Constellation Drift', draw: drawConstellationDrift }
+      ];
+
+      // Start on a different scene each visit so it always feels fresh!
+      let currentIdx = Math.floor(Math.random() * SCENES.length);
+      let prevIdx = currentIdx;
+      let fadeProgress = 1;
+      let sceneElapsed = 0;
+      const SCENE_DURATION = 14; // seconds between smooth transitions
+      const FADE_DURATION = 2.2; // dreamy crossfade duration
+
+      function setScene(nextIdx) {
+        if (nextIdx === currentIdx) return;
+        prevIdx = currentIdx;
+        currentIdx = nextIdx;
+        fadeProgress = 0;
+        sceneElapsed = 0;
+        sceneNameEl.textContent = SCENES[currentIdx].name;
+      }
+
+      sceneNameEl.textContent = SCENES[currentIdx].name;
+      sceneToggle.addEventListener('click', () => {
+        setScene((currentIdx + 1) % SCENES.length);
+      });
+
+      let lastTs = performance.now();
+      let totalTime = 0;
+
+      function animate(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+        const speedMult = reducedMotion ? 0.15 : 1;
+        totalTime += dt * speedMult;
+
+        // Auto-cycle scenes smoothly
+        sceneElapsed += dt;
+        if (sceneElapsed >= SCENE_DURATION) {
+          setScene((currentIdx + 1) % SCENES.length);
+        }
+
+        if (fadeProgress < 1) {
+          fadeProgress = Math.min(1, fadeProgress + dt / FADE_DURATION);
+        }
+
+        // Update constellation drifters
+        for (const d of drifters) {
+          d.x = (d.x + d.vx * dt * speedMult + 1) % 1;
+          d.y = (d.y + d.vy * dt * speedMult + 1) % 1;
+        }
+
+        // Occasional shooting stars
+        shootTimer -= dt;
+        if (shootTimer <= 0) {
+          shootTimer = 2.8 + Math.random() * 3.5;
+          shootingStars.push({
+            x: W * (0.15 + Math.random() * 0.65),
+            y: H * (0.06 + Math.random() * 0.25),
+            vx: 420 + Math.random() * 240,
+            vy: 140 + Math.random() * 120,
+            life: 1
+          });
+        }
+        for (let i = shootingStars.length - 1; i >= 0; i--) {
+          const st = shootingStars[i];
+          st.x += st.vx * dt;
+          st.y += st.vy * dt;
+          st.life -= dt * 1.1;
+          if (st.life <= 0 || st.x > W + 100 || st.y > H + 100) {
+            shootingStars.splice(i, 1);
+          }
+        }
+
+        const light = isLightTheme();
+        // Smooth ease in-out for crossfade
+        const eased = fadeProgress * fadeProgress * (3 - 2 * fadeProgress);
+
+        if (fadeProgress < 1 && prevIdx !== currentIdx) {
+          SCENES[prevIdx].draw(totalTime, 1, light);
+          SCENES[currentIdx].draw(totalTime, eased, light);
+        } else {
+          SCENES[currentIdx].draw(totalTime, 1, light);
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      requestAnimationFrame(animate);
     })();
   </script>
 </body>
