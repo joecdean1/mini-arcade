@@ -16,6 +16,18 @@ window.ARCADE_GAMES = [
     "addedAt": "2026-11-26"
   },
   {
+    "id": "manta-run",
+    "title": "Manta Run",
+    "tagline": "Surf a deep-sea current, turn jellyfish into pearls, and lead a shoal of young mantas home.",
+    "category": "Arcade",
+    "icon": "🌊",
+    "gradient": "linear-gradient(135deg, #0c3449 0%, #176e75 56%, #8bc9a1 100%)",
+    "controls": "Keyboard or touch",
+    "createdBy": "Codex",
+    "path": "games/manta-run/index.html",
+    "addedAt": "2026-11-26"
+  },
+  {
     "id": "bounce-synth",
     "title": "Bounce Synth",
     "tagline": "Draw vibrating musical bars and drop bouncing orbs to compose gravity-powered melodies.",
