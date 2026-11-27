@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Scan games/*/game.json and regenerate games.js for Joe & Kim's Arcade."""
 
+import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GAMES_DIR = ROOT / "games"
 OUT_FILE = ROOT / "games.js"
+HOME_PAGE = ROOT / "index.html"
 REQUIRED_FIELDS = ("id", "title", "tagline", "category", "icon")
 
 
@@ -72,7 +75,20 @@ def main() -> int:
         "// then run: ./scripts/publish.sh \"Add <Game Title>\"\n\n"
     )
     body = f"window.ARCADE_GAMES = {json.dumps(entries, indent=2, ensure_ascii=False)};\n"
-    OUT_FILE.write_text(header + body, encoding="utf-8")
+    registry = header + body
+    digest = hashlib.sha256(registry.encode("utf-8")).hexdigest()[:12]
+    homepage = HOME_PAGE.read_text(encoding="utf-8")
+    updated_home, count = re.subn(
+        r'(<script src="games\.js)(?:\?v=[a-z0-9]+)?("></script>)',
+        lambda match: f'{match[1]}?v={digest}{match[2]}',
+        homepage,
+    )
+    if count != 1:
+        print("Error: expected one arcade game registry script in index.html", file=sys.stderr)
+        return 1
+    OUT_FILE.write_text(registry, encoding="utf-8")
+    if updated_home != homepage:
+        HOME_PAGE.write_text(updated_home, encoding="utf-8")
     print(f"Built games.js with {len(entries)} game(s): {', '.join(e['id'] for e in entries)}")
     return 0
 
