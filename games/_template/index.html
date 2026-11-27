@@ -12,18 +12,10 @@
     })();
   </script>
   <style>
-    .game-shell {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 18px 20px 28px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
     .stage-wrap {
       position: relative;
       width: 100%;
-      height: clamp(420px, calc(100vh - 190px), 720px);
+      height: clamp(440px, calc(100vh - 180px), 720px);
       border-radius: 14px;
       overflow: hidden;
       border: 1px solid var(--border);
@@ -50,10 +42,31 @@
     <button id="theme-toggle" class="btn">Light Mode</button>
   </header>
 
-  <main class="game-shell">
-    <div class="stage-wrap">
-      <canvas id="stage"></canvas>
-    </div>
+  <main class="arcade-layout">
+    <!-- Put all instructions, tips, and shortcuts on the left — never on top of the playing board -->
+    <aside class="instructions-panel" aria-label="How to play">
+      <div class="instructions-section">
+        <h2>How to Play</h2>
+        <ul class="instructions-list">
+          <li><strong>Goal:</strong> Explain the main objective clearly.</li>
+          <li><strong>Controls:</strong> Explain mouse, touch, or keyboard controls.</li>
+        </ul>
+      </div>
+      <div class="instructions-section">
+        <h2>Shortcuts</h2>
+        <div class="kbd-list">
+          <div><kbd>Space</kbd> Action</div>
+          <div><kbd>R</kbd> Restart</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Keep the playing board 100% free of instruction overlays -->
+    <section class="board-column">
+      <div class="stage-wrap">
+        <canvas id="stage"></canvas>
+      </div>
+    </section>
   </main>
 
   <script>

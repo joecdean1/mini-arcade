@@ -12,15 +12,6 @@
     })();
   </script>
   <style>
-    .game-shell {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 16px 20px 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
     .controls-row {
       display: flex;
       flex-wrap: wrap;
@@ -61,7 +52,7 @@
     .stage-wrap {
       position: relative;
       width: 100%;
-      height: clamp(420px, calc(100vh - 205px), 740px);
+      height: clamp(440px, calc(100vh - 195px), 740px);
       border-radius: 14px;
       overflow: hidden;
       border: 1px solid var(--border);
@@ -77,68 +68,41 @@
       touch-action: none;
     }
 
-    .hud-tip {
-      pointer-events: none;
-      position: absolute;
-      top: 10px;
-      left: 12px;
-      padding: 4px 10px;
-      border-radius: 8px;
-      font-size: 12px;
+    .note-readout {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: var(--bg-hover);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
       color: var(--muted);
-      background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
-      backdrop-filter: blur(8px);
-      border: 1px solid var(--border);
     }
 
-    .note-pill {
-      pointer-events: none;
-      position: absolute;
-      top: 10px;
-      right: 12px;
-      padding: 4px 10px;
-      border-radius: 8px;
+    .note-value {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 700;
-      border: 1px solid var(--border);
-      background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
-      opacity: 0;
-      transition: opacity 150ms ease;
+      color: var(--fg);
+      min-width: 28px;
+      text-align: right;
     }
 
-    .sound-prompt {
-      position: absolute;
-      bottom: 14px;
-      right: 14px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 13px;
+    .sound-banner {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
       font-weight: 600;
       border: none;
       background: var(--primary);
       color: var(--primary-fg);
       cursor: pointer;
-      box-shadow: 0 8px 20px rgba(99, 102, 241, 0.35);
     }
 
-    .sound-prompt.hidden {
+    .sound-banner.hidden {
       display: none;
-    }
-
-    .kbd-hint {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .kbd-hint kbd {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      padding: 1px 5px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      color: var(--fg);
     }
   </style>
 </head>
@@ -157,63 +121,90 @@
     </div>
   </header>
 
-  <main class="game-shell">
-    <!-- Top Controls -->
-    <div class="controls-row">
-      <div class="group" role="group" aria-label="Tools">
-        <button id="tool-draw" class="btn btn-primary">Draw Bar</button>
-        <button id="tool-fling" class="btn">Fling Orb</button>
-        <button id="tool-erase" class="btn">Erase</button>
-        <button id="btn-undo" class="btn" title="Undo last bar (Z)">Undo</button>
+  <main class="arcade-layout">
+    <!-- Left-Side Instructions & Status -->
+    <aside class="instructions-panel" aria-label="How to play Bounce Synth">
+      <div class="instructions-section">
+        <h2>How to Play</h2>
+        <ul class="instructions-list">
+          <li><strong>Draw bars:</strong> Drag across the board to add vibrating musical planks.</li>
+          <li><strong>Pitch:</strong> Shorter bars play higher notes; longer bars play bass notes.</li>
+          <li><strong>Move emitter:</strong> Drag the glowing ring near the top anywhere you want.</li>
+          <li><strong>Erase quickly:</strong> Right-click any bar anytime, or switch to Erase.</li>
+        </ul>
       </div>
 
-      <div class="group">
-        <label class="control-label">
-          <span>Scale</span>
-          <select id="scale-select" class="select-input">
-            <option value="pentatonic">Pentatonic</option>
-            <option value="dreamy">Dreamy Maj7</option>
-            <option value="midnight">Midnight Min9</option>
-            <option value="arcade">Arcade</option>
-          </select>
-        </label>
-
-        <button id="btn-auto" class="btn">Emitter: On</button>
-        <button id="btn-sound" class="btn">Sound: Off</button>
-      </div>
-    </div>
-
-    <!-- Canvas -->
-    <div id="stage-wrap" class="stage-wrap">
-      <canvas id="stage"></canvas>
-      <div id="hud-tip" class="hud-tip">
-        Drag to draw bars · Shorter = higher pitch · Drag top ring to move emitter · Right-click bar to erase
-      </div>
-      <div id="note-pill" class="note-pill">C4</div>
-      <button id="sound-prompt" class="sound-prompt">Click anywhere to enable audio</button>
-    </div>
-
-    <!-- Bottom Presets & Tempo -->
-    <div class="controls-row">
-      <div class="group">
-        <span class="control-label" style="margin-right:2px;">Presets:</span>
-        <button data-preset="waterfall" class="preset-btn btn">Waterfall</button>
-        <button data-preset="pingpong" class="preset-btn btn">Ping-Pong</button>
-        <button data-preset="xylophone" class="preset-btn btn">Xylophone</button>
-        <button data-preset="clear" class="preset-btn btn btn-danger">Clear</button>
+      <div class="instructions-section">
+        <h2>Active Tool</h2>
+        <div id="hud-tip" class="mode-tip">
+          Drag on the board to draw musical bars. Shorter = higher pitch.
+        </div>
+        <button id="sound-prompt" class="sound-banner">Click to enable audio</button>
+        <div class="note-readout">
+          <span>Last Note</span>
+          <span id="note-pill" class="note-value">—</span>
+        </div>
       </div>
 
-      <div class="group">
-        <span class="kbd-hint">
-          <kbd>Space</kbd> drop · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> tools · <kbd>Z</kbd> undo
-        </span>
-        <label class="control-label" style="margin-left:6px;">
-          <span>Tempo</span>
-          <input id="tempo-slider" type="range" min="1" max="5" step="1" value="3" style="width:76px; accent-color:var(--primary);" />
-        </label>
-        <button id="btn-drop" class="btn btn-primary">+ Drop Orb</button>
+      <div class="instructions-section">
+        <h2>Shortcuts</h2>
+        <div class="kbd-list">
+          <div><kbd>Space</kbd> Drop an orb</div>
+          <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Draw / Fling / Erase</div>
+          <div><kbd>Z</kbd> Undo last bar</div>
+        </div>
       </div>
-    </div>
+    </aside>
+
+    <!-- Right-Side Clean Playing Board -->
+    <section class="board-column">
+      <div class="controls-row">
+        <div class="group" role="group" aria-label="Tools">
+          <button id="tool-draw" class="btn btn-primary">Draw Bar</button>
+          <button id="tool-fling" class="btn">Fling Orb</button>
+          <button id="tool-erase" class="btn">Erase</button>
+          <button id="btn-undo" class="btn" title="Undo last bar (Z)">Undo</button>
+        </div>
+
+        <div class="group">
+          <label class="control-label">
+            <span>Scale</span>
+            <select id="scale-select" class="select-input">
+              <option value="pentatonic">Pentatonic</option>
+              <option value="dreamy">Dreamy Maj7</option>
+              <option value="midnight">Midnight Min9</option>
+              <option value="arcade">Arcade</option>
+            </select>
+          </label>
+
+          <button id="btn-auto" class="btn">Emitter: On</button>
+          <button id="btn-sound" class="btn">Sound: Off</button>
+        </div>
+      </div>
+
+      <!-- 100% Unobstructed Canvas -->
+      <div id="stage-wrap" class="stage-wrap">
+        <canvas id="stage"></canvas>
+      </div>
+
+      <div class="controls-row">
+        <div class="group">
+          <span class="control-label" style="margin-right:2px;">Presets:</span>
+          <button data-preset="waterfall" class="preset-btn btn">Waterfall</button>
+          <button data-preset="pingpong" class="preset-btn btn">Ping-Pong</button>
+          <button data-preset="xylophone" class="preset-btn btn">Xylophone</button>
+          <button data-preset="clear" class="preset-btn btn btn-danger">Clear</button>
+        </div>
+
+        <div class="group">
+          <label class="control-label">
+            <span>Tempo</span>
+            <input id="tempo-slider" type="range" min="1" max="5" step="1" value="3" style="width:76px; accent-color:var(--primary);" />
+          </label>
+          <button id="btn-drop" class="btn btn-primary">+ Drop Orb</button>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -375,15 +366,9 @@
         }
       }
 
-      let notePillTimeout = null;
       function showNoteBadge(name, color) {
         notePill.textContent = name;
         notePill.style.color = color;
-        notePill.style.opacity = '1';
-        clearTimeout(notePillTimeout);
-        notePillTimeout = setTimeout(() => {
-          notePill.style.opacity = '0';
-        }, 650);
       }
 
       function playNote(noteIndex, velocityNorm) {
@@ -594,13 +579,13 @@
 
         if (tool === 'draw') {
           canvas.style.cursor = 'crosshair';
-          hudTip.textContent = 'Drag to draw bars · Shorter = higher pitch · Drag top ring to move emitter · Right-click bar to erase';
+          hudTip.textContent = 'Drag on the board to draw musical bars. Shorter = higher pitch.';
         } else if (tool === 'fling') {
           canvas.style.cursor = 'pointer';
-          hudTip.textContent = 'Click to drop an orb, or drag & release to slingshot it';
+          hudTip.textContent = 'Click to drop an orb, or drag & release to slingshot it across the board.';
         } else {
           canvas.style.cursor = 'not-allowed';
-          hudTip.textContent = 'Click or drag across bars to erase them';
+          hudTip.textContent = 'Click or drag across bars to erase them (or right-click anytime).';
         }
       }
 
