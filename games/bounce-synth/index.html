@@ -24,13 +24,13 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
     }
 
     .control-label {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       font-size: 13px;
       color: var(--muted);
     }
@@ -43,6 +43,7 @@
       color: var(--fg);
       font-size: 13px;
       outline: none;
+      cursor: pointer;
     }
 
     .select-input:focus {
@@ -52,7 +53,7 @@
     .stage-wrap {
       position: relative;
       width: 100%;
-      height: clamp(440px, calc(100vh - 195px), 740px);
+      height: clamp(460px, calc(100vh - 200px), 740px);
       border-radius: 14px;
       overflow: hidden;
       border: 1px solid var(--border);
@@ -72,8 +73,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 11px;
-      border-radius: 9px;
+      padding: 9px 12px;
+      border-radius: 10px;
       background: var(--bg-hover);
       border: 1px solid var(--border);
       font-size: 12.5px;
@@ -82,27 +83,18 @@
 
     .note-value {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 700;
       color: var(--fg);
-      min-width: 28px;
+      min-width: 30px;
       text-align: right;
     }
 
-    .sound-banner {
-      width: 100%;
-      padding: 8px 12px;
-      border-radius: 9px;
-      font-size: 12.5px;
-      font-weight: 600;
-      border: none;
-      background: var(--primary);
-      color: var(--primary-fg);
-      cursor: pointer;
-    }
-
-    .sound-banner.hidden {
-      display: none;
+    .tempo-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--fg);
+      min-width: 36px;
     }
   </style>
 </head>
@@ -116,53 +108,50 @@
       </div>
     </div>
 
-    <div class="group">
-      <button id="theme-toggle" class="btn" title="Switch light or dark theme">Light Mode</button>
-    </div>
+    <button id="theme-toggle" class="btn" title="Switch light or dark theme">Light Mode</button>
   </header>
 
   <main class="arcade-layout">
-    <!-- Left-Side Instructions & Status -->
+    <!-- Left Panel: Concise Instructions & Shortcuts -->
     <aside class="instructions-panel" aria-label="How to play Bounce Synth">
       <div class="instructions-section">
         <h2>How to Play</h2>
         <ul class="instructions-list">
-          <li><strong>Draw bars:</strong> Drag across the board to add vibrating musical planks.</li>
-          <li><strong>Pitch:</strong> Shorter bars play higher notes; longer bars play bass notes.</li>
-          <li><strong>Move emitter:</strong> Drag the glowing ring near the top anywhere you want.</li>
-          <li><strong>Erase quickly:</strong> Right-click any bar anytime, or switch to Erase.</li>
+          <li><strong>Draw</strong> — Drag on the board to add bars.</li>
+          <li><strong>Pitch</strong> — Shorter bars play higher notes.</li>
+          <li><strong>Emitter</strong> — Drag the top ring to move it.</li>
+          <li><strong>Fling</strong> — Drag and release to launch orbs.</li>
+          <li><strong>Erase</strong> — Right-click any bar anytime.</li>
         </ul>
       </div>
 
       <div class="instructions-section">
-        <h2>Active Tool</h2>
-        <div id="hud-tip" class="mode-tip">
-          Drag on the board to draw musical bars. Shorter = higher pitch.
-        </div>
-        <button id="sound-prompt" class="sound-banner">Click to enable audio</button>
-        <div class="note-readout">
-          <span>Last Note</span>
-          <span id="note-pill" class="note-value">—</span>
+        <h2>Shortcuts</h2>
+        <div class="kbd-grid">
+          <span class="kbd-keys"><kbd>Space</kbd></span><span>Drop orb</span>
+          <span class="kbd-keys"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>Draw / Fling / Erase</span>
+          <span class="kbd-keys"><kbd>Z</kbd></span><span>Undo bar</span>
         </div>
       </div>
 
-      <div class="instructions-section">
-        <h2>Shortcuts</h2>
-        <div class="kbd-list">
-          <div><kbd>Space</kbd> Drop an orb</div>
-          <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Draw / Fling / Erase</div>
-          <div><kbd>Z</kbd> Undo last bar</div>
+      <div class="sidebar-footer">
+        <div class="note-readout">
+          <span>Now Playing</span>
+          <span id="note-pill" class="note-value">—</span>
         </div>
       </div>
     </aside>
 
-    <!-- Right-Side Clean Playing Board -->
+    <!-- Right Column: Controls + Clean Unobstructed Board -->
     <section class="board-column">
       <div class="controls-row">
-        <div class="group" role="group" aria-label="Tools">
-          <button id="tool-draw" class="btn btn-primary">Draw Bar</button>
-          <button id="tool-fling" class="btn">Fling Orb</button>
-          <button id="tool-erase" class="btn">Erase</button>
+        <div class="group">
+          <div class="segmented" role="group" aria-label="Tools">
+            <button id="tool-draw" class="seg-btn active">Draw</button>
+            <button id="tool-fling" class="seg-btn">Fling</button>
+            <button id="tool-erase" class="seg-btn">Erase</button>
+          </div>
+          <span class="toolbar-divider" aria-hidden="true"></span>
           <button id="btn-undo" class="btn" title="Undo last bar (Z)">Undo</button>
         </div>
 
@@ -177,29 +166,32 @@
             </select>
           </label>
 
-          <button id="btn-auto" class="btn">Emitter: On</button>
-          <button id="btn-sound" class="btn">Sound: Off</button>
+          <button id="btn-auto" class="btn btn-active">Auto Drop: On</button>
+          <button id="btn-sound" class="btn btn-primary">Enable Sound</button>
         </div>
       </div>
 
-      <!-- 100% Unobstructed Canvas -->
+      <!-- 100% Clean Playing Board -->
       <div id="stage-wrap" class="stage-wrap">
         <canvas id="stage"></canvas>
       </div>
 
       <div class="controls-row">
         <div class="group">
-          <span class="control-label" style="margin-right:2px;">Presets:</span>
-          <button data-preset="waterfall" class="preset-btn btn">Waterfall</button>
-          <button data-preset="pingpong" class="preset-btn btn">Ping-Pong</button>
-          <button data-preset="xylophone" class="preset-btn btn">Xylophone</button>
+          <div class="segmented" role="group" aria-label="Presets">
+            <button data-preset="waterfall" class="preset-btn seg-btn active">Waterfall</button>
+            <button data-preset="pingpong" class="preset-btn seg-btn">Ping-Pong</button>
+            <button data-preset="xylophone" class="preset-btn seg-btn">Xylophone</button>
+          </div>
+          <span class="toolbar-divider" aria-hidden="true"></span>
           <button data-preset="clear" class="preset-btn btn btn-danger">Clear</button>
         </div>
 
         <div class="group">
           <label class="control-label">
-            <span>Tempo</span>
-            <input id="tempo-slider" type="range" min="1" max="5" step="1" value="3" style="width:76px; accent-color:var(--primary);" />
+            <span>Speed</span>
+            <input id="tempo-slider" type="range" min="1" max="5" step="1" value="3" style="width:80px; accent-color:var(--primary);" />
+            <span id="tempo-label" class="tempo-value">Med</span>
           </label>
           <button id="btn-drop" class="btn btn-primary">+ Drop Orb</button>
         </div>
@@ -212,8 +204,6 @@
       const canvas = document.getElementById('stage');
       const ctx = canvas.getContext('2d');
       const wrap = document.getElementById('stage-wrap');
-      const hudTip = document.getElementById('hud-tip');
-      const soundPrompt = document.getElementById('sound-prompt');
       const notePill = document.getElementById('note-pill');
       const themeBtn = document.getElementById('theme-toggle');
 
@@ -226,6 +216,7 @@
       const btnSound = document.getElementById('btn-sound');
       const btnDrop = document.getElementById('btn-drop');
       const tempoSlider = document.getElementById('tempo-slider');
+      const tempoLabel = document.getElementById('tempo-label');
       const presetBtns = document.querySelectorAll('.preset-btn');
 
       const SCALES = {
@@ -272,12 +263,11 @@
         }
       };
 
-      // Theme sync
       let theme = {
         isLight: false,
-        bg: '#161b29',
+        bg: '#151a28',
         grid: 'rgba(255,255,255,0.055)',
-        fg: '#f1f5f9',
+        fg: '#f3f6fc',
         muted: '#94a3b8',
         primary: '#6366f1',
         palette: ['#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#fb7185', '#fb923c', '#facc15', '#4ade80', '#2dd4bf']
@@ -288,9 +278,9 @@
         const isLight = current === 'light';
         const styles = getComputedStyle(document.documentElement);
         theme.isLight = isLight;
-        theme.bg = styles.getPropertyValue('--bg-card').trim() || (isLight ? '#ffffff' : '#161b29');
+        theme.bg = styles.getPropertyValue('--bg-card').trim() || (isLight ? '#ffffff' : '#151a28');
         theme.grid = styles.getPropertyValue('--grid-dot').trim() || (isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.055)');
-        theme.fg = styles.getPropertyValue('--fg').trim() || (isLight ? '#0f172a' : '#f1f5f9');
+        theme.fg = styles.getPropertyValue('--fg').trim() || (isLight ? '#0f172a' : '#f3f6fc');
         theme.muted = styles.getPropertyValue('--muted').trim() || (isLight ? '#64748b' : '#94a3b8');
         theme.primary = styles.getPropertyValue('--primary').trim() || (isLight ? '#4f46e5' : '#6366f1');
         theme.palette = isLight
@@ -313,6 +303,19 @@
       let masterGain = null;
       let soundEnabled = false;
       let userMuted = false;
+
+      function updateSoundUI() {
+        if (soundEnabled) {
+          btnSound.textContent = 'Sound: On';
+          btnSound.className = 'btn btn-active';
+        } else if (userMuted) {
+          btnSound.textContent = 'Sound: Off';
+          btnSound.className = 'btn';
+        } else {
+          btnSound.textContent = 'Enable Sound';
+          btnSound.className = 'btn btn-primary';
+        }
+      }
 
       function initAudio() {
         if (userMuted) return;
@@ -355,15 +358,6 @@
         }
         soundEnabled = true;
         updateSoundUI();
-      }
-
-      function updateSoundUI() {
-        btnSound.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
-        if (soundEnabled || userMuted) {
-          soundPrompt.classList.add('hidden');
-        } else {
-          soundPrompt.classList.remove('hidden');
-        }
       }
 
       function showNoteBadge(name, color) {
@@ -424,7 +418,7 @@
 
       // Canvas sizing
       let W = 800;
-      let H = 500;
+      let H = 520;
       let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       function resizeCanvas() {
@@ -459,6 +453,7 @@
       let nextBarId = 1;
 
       const TEMPO_INTERVALS = [1.85, 1.35, 0.95, 0.65, 0.42];
+      const TEMPO_NAMES = ['Slow', 'Chill', 'Med', 'Fast', 'Turbo'];
       let emitInterval = TEMPO_INTERVALS[2];
 
       const emitter = { x: 200, y: 34, r: 13, pulse: 0 };
@@ -524,7 +519,7 @@
 
         if (name === 'waterfall') {
           emitter.x = W * 0.22;
-          emitter.y = 32;
+          emitter.y = 34;
           addBar(W * 0.10, H * 0.26, W * 0.36, H * 0.35);
           addBar(W * 0.56, H * 0.43, W * 0.32, H * 0.52);
           addBar(W * 0.24, H * 0.64, W * 0.48, H * 0.72);
@@ -534,7 +529,7 @@
           spawnOrb(emitter.x, emitter.y + 8, 12, 0);
         } else if (name === 'pingpong') {
           emitter.x = W * 0.50;
-          emitter.y = 32;
+          emitter.y = 34;
           addBar(W * 0.42, H * 0.33, W * 0.58, H * 0.36);
           addBar(W * 0.67, H * 0.52, W * 0.82, H * 0.41);
           addBar(W * 0.18, H * 0.44, W * 0.34, H * 0.56);
@@ -543,7 +538,7 @@
           spawnOrb(emitter.x - 10, emitter.y + 8, -22, 0);
         } else if (name === 'xylophone') {
           emitter.x = W * 0.18;
-          emitter.y = 30;
+          emitter.y = 32;
           const count = 8;
           for (let i = 0; i < count; i++) {
             const t = i / (count - 1);
@@ -561,12 +556,13 @@
           spawnOrb(emitter.x, emitter.y + 8, 50, 0);
         } else if (name === 'clear') {
           emitter.x = W * 0.50;
-          emitter.y = 32;
+          emitter.y = 34;
         }
 
         presetBtns.forEach(btn => {
-          const isMatch = btn.dataset.preset === name && name !== 'clear';
-          btn.style.borderColor = isMatch ? 'var(--primary)' : '';
+          if (btn.classList.contains('seg-btn')) {
+            btn.classList.toggle('active', btn.dataset.preset === name);
+          }
         });
       }
 
@@ -574,19 +570,9 @@
         tool = nextTool;
         const map = { draw: btnDraw, fling: btnFling, erase: btnErase };
         Object.entries(map).forEach(([k, el]) => {
-          el.className = k === tool ? 'btn btn-primary' : 'btn';
+          el.classList.toggle('active', k === tool);
         });
-
-        if (tool === 'draw') {
-          canvas.style.cursor = 'crosshair';
-          hudTip.textContent = 'Drag on the board to draw musical bars. Shorter = higher pitch.';
-        } else if (tool === 'fling') {
-          canvas.style.cursor = 'pointer';
-          hudTip.textContent = 'Click to drop an orb, or drag & release to slingshot it across the board.';
-        } else {
-          canvas.style.cursor = 'not-allowed';
-          hudTip.textContent = 'Click or drag across bars to erase them (or right-click anytime).';
-        }
+        canvas.style.cursor = tool === 'draw' ? 'crosshair' : tool === 'fling' ? 'pointer' : 'not-allowed';
       }
 
       btnDraw.addEventListener('click', () => { initAudio(); setTool('draw'); });
@@ -602,8 +588,8 @@
       btnAuto.addEventListener('click', () => {
         initAudio();
         autoEmit = !autoEmit;
-        btnAuto.textContent = autoEmit ? 'Emitter: On' : 'Emitter: Off';
-        btnAuto.style.borderColor = autoEmit ? '' : 'var(--warning)';
+        btnAuto.textContent = autoEmit ? 'Auto Drop: On' : 'Auto Drop: Off';
+        btnAuto.className = autoEmit ? 'btn btn-active' : 'btn';
       });
 
       btnSound.addEventListener('click', () => {
@@ -617,18 +603,15 @@
         }
       });
 
-      soundPrompt.addEventListener('click', () => {
-        userMuted = false;
-        initAudio();
-      });
-
       btnDrop.addEventListener('click', () => {
         initAudio();
         spawnOrb(emitter.x + (Math.random() - 0.5) * 8, emitter.y + 8, (Math.random() - 0.5) * 28, 10);
       });
 
       tempoSlider.addEventListener('input', (e) => {
-        emitInterval = TEMPO_INTERVALS[Number(e.target.value) - 1] || 0.95;
+        const idx = Math.max(0, Math.min(4, Number(e.target.value) - 1));
+        emitInterval = TEMPO_INTERVALS[idx];
+        tempoLabel.textContent = TEMPO_NAMES[idx];
       });
 
       presetBtns.forEach(btn => {
@@ -638,7 +621,6 @@
         });
       });
 
-      // Keyboard shortcuts
       window.addEventListener('keydown', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
         if (e.code === 'Space') {
@@ -920,7 +902,6 @@
         ctx.fillStyle = theme.bg;
         ctx.fillRect(0, 0, W, H);
 
-        // Dot grid
         ctx.fillStyle = theme.grid;
         const spacing = 26;
         for (let gx = spacing / 2; gx < W; gx += spacing) {
@@ -994,7 +975,7 @@
           ctx.quadraticCurveTo(cx, cy, b.x2, b.y2);
           ctx.stroke();
 
-          ctx.fillStyle = theme.isLight ? '#ffffff' : '#0b0d14';
+          ctx.fillStyle = theme.isLight ? '#ffffff' : '#0a0c12';
           for (const [ex, ey] of [[b.x1, b.y1], [b.x2, b.y2]]) {
             ctx.beginPath();
             ctx.arc(ex, ey, 2.3, 0, Math.PI * 2);

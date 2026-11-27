@@ -15,7 +15,8 @@ Any AI coding agent (Codex, Claude Code, Antigravity, Gemini CLI, etc.) can buil
    - Include a back link to `<a href="../../index.html" class="btn">← Joe &amp; Kim's Arcade</a>`.
    - Respect the shared Light/Dark theme stored in `localStorage.getItem('mini-arcade-theme')` (`"dark"` or `"light"`, applied as `document.documentElement.setAttribute('data-theme', saved)`).
    - Use relative paths everywhere (never leading `/`) because GitHub Pages serves this site under `/mini-arcade/`.
-   - **No instructions on the playing board:** Keep the playing board / canvas completely clean with zero overlaid instruction banners, tooltips, or control hints. Put all instructions, controls, tips, and shortcuts in a dedicated **left-side panel** using the shared `.arcade-layout` and `<aside class="instructions-panel">` classes (see `games/_template/index.html`).
+   - **No instructions on the playing board:** Keep the playing board / canvas completely clean with zero overlaid instruction banners, tooltips, or control hints. Put all instructions, controls, and shortcuts in a dedicated **left-side panel** using `.arcade-layout`, `<aside class="instructions-panel">`, and `.kbd-grid` (see `games/_template/index.html`).
+   - **High visual polish & clean copy:** Keep copy concise and player-facing — **never** show internal file paths, script names, or developer jargon in the UI. Avoid duplicate buttons (e.g., only one Sound control), use `.segmented` pill groups for mode switches with `.toolbar-divider` separating one-shot actions, label every slider with its live value, and make active states unmistakable.
    - Support both desktop and touch/mobile where reasonable (`touch-action: none` on canvases).
    - If using Web Audio API, unlock/resume `AudioContext` on the first user click/pointer/keypress.
 3. **Create `games/<slug>/game.json`**:

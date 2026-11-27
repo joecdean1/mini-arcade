@@ -6,7 +6,6 @@
   <title>Joe &amp; Kim's Arcade</title>
   <link rel="stylesheet" href="styles.css" />
   <script>
-    // Apply saved theme before paint
     (() => {
       const saved = localStorage.getItem('mini-arcade-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', saved);
@@ -17,32 +16,28 @@
   <header class="topbar">
     <a href="index.html" class="brand">
       <span class="brand-mark">🕹️</span>
-      <span>Joe &amp; Kim's Arcade</span>
+      <span>Arcade</span>
       <span id="game-count" class="badge">0 games</span>
     </a>
 
-    <div style="display:flex; align-items:center; gap:8px;">
-      <button id="theme-toggle" class="btn" title="Switch light or dark theme">Light Mode</button>
-    </div>
+    <button id="theme-toggle" class="btn" title="Switch light or dark theme">Light Mode</button>
   </header>
 
   <main class="container">
     <section class="hero">
-      <div>
-        <div class="arcade-eyebrow">FREE PLAY · PLAYER 1 &amp; 2</div>
-        <h1 class="arcade-title">Joe &amp; Kim's Arcade</h1>
-        <p>Our custom shelf of playable mini-games &amp; interactive toys—built from scratch and playable anywhere.</p>
-      </div>
+      <div class="arcade-eyebrow">FREE PLAY · PLAYER 1 &amp; 2</div>
+      <h1 class="arcade-title">Joe &amp; Kim's Arcade</h1>
+      <p>Pick a cabinet and jump right in.</p>
     </section>
 
-    <section class="toolbar">
+    <section id="filter-bar" class="toolbar" style="display:none;">
       <div id="category-pills" class="pills"></div>
-      <input id="search-input" class="search-input" type="search" placeholder="Filter games..." aria-label="Filter games" />
+      <input id="search-input" class="search-input" type="search" placeholder="Search games..." aria-label="Search games" />
     </section>
 
     <section id="games-grid" class="grid"></section>
     <div id="empty-state" class="empty-state" style="display:none;">
-      No games match your filter yet.
+      No games match that search.
     </div>
   </main>
 
@@ -52,6 +47,7 @@
       const games = Array.isArray(window.ARCADE_GAMES) ? window.ARCADE_GAMES : [];
       const grid = document.getElementById('games-grid');
       const emptyState = document.getElementById('empty-state');
+      const filterBar = document.getElementById('filter-bar');
       const pillsEl = document.getElementById('category-pills');
       const searchEl = document.getElementById('search-input');
       const countEl = document.getElementById('game-count');
@@ -76,8 +72,12 @@
 
       countEl.textContent = `${games.length} ${games.length === 1 ? 'game' : 'games'}`;
 
-      // Build category filter pills
+      // Only show category/search bar once the shelf has 3+ games
       const categories = ['All', ...new Set(games.map(g => g.category))];
+      if (games.length >= 3) {
+        filterBar.style.display = 'flex';
+      }
+
       function renderPills() {
         pillsEl.innerHTML = '';
         for (const cat of categories) {
@@ -105,6 +105,11 @@
         });
 
         grid.innerHTML = '';
+        grid.className = filtered.length === 1
+          ? 'grid grid-single'
+          : filtered.length === 2
+            ? 'grid grid-pair'
+            : 'grid';
 
         if (filtered.length === 0) {
           emptyState.style.display = 'block';
@@ -118,33 +123,19 @@
           card.className = 'card';
           card.innerHTML = `
             <div class="card-banner" style="background: ${g.gradient || 'linear-gradient(135deg, #4f46e5, #06b6d4)'};">
-              <span class="card-icon" aria-hidden="true">${g.icon || '🎮'}</span>
-              <span class="card-category">${g.category || 'Game'}</span>
+              <span class="card-category">${g.category || 'Arcade'}</span>
+              <div class="card-emblem" aria-hidden="true">${g.icon || '🎮'}</div>
             </div>
             <div class="card-body">
               <h2 class="card-title">${g.title}</h2>
               <p class="card-desc">${g.tagline}</p>
               <div class="card-footer">
-                <span>${g.controls || 'Interactive'}${g.createdBy ? ` · by ${g.createdBy}` : ''}</span>
-                <span class="btn btn-primary" style="padding:5px 10px; font-size:12px;">Play →</span>
+                <span>${g.controls || 'Ready to play'}</span>
+                <span class="btn btn-primary" style="padding:6px 14px; font-size:13px;">Play →</span>
               </div>
             </div>
           `;
           grid.appendChild(card);
-        }
-
-        // Next game slot helper card when viewing All without search filter
-        if (activeCategory === 'All' && !q) {
-          const slot = document.createElement('div');
-          slot.className = 'card card-slot';
-          slot.innerHTML = `
-            <div style="font-size:28px; opacity:0.65;">＋</div>
-            <div style="font-weight:600; font-size:15px;">Ready for the next game</div>
-            <div style="font-size:13px; color:var(--muted); max-width:250px; line-height:1.5;">
-              Any AI (Codex, Claude, Antigravity) can drop a game into <code>games/&lt;slug&gt;/</code> and run <code>./scripts/publish.sh</code>.
-            </div>
-          `;
-          grid.appendChild(slot);
         }
       }
 
