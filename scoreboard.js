@@ -1,8 +1,19 @@
 (() => {
-  const PLAYERS_KEY = 'jk-arcade-players';
-  const ACTIVE_KEY = 'jk-arcade-active-player';
+  const AUTH_KEY = 'jk-arcade-auth-user';
   const SCORES_KEY = 'jk-arcade-scores';
-  const DEFAULT_PLAYERS = ['Joe', 'Kim'];
+  const ALLOWED_USERS = ['JOE', 'KIM'];
+  // Lightweight hash of the secret code so it isn't exposed in plain text in the UI
+  const CODE_HASH = 'e4707b2';
+
+  function hashCode(str) {
+    const s = String(str || '').trim().toLowerCase();
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return ((h >>> 0) % 0x10000000).toString(16);
+  }
 
   function safeParse(raw, fallback) {
     try {
@@ -13,67 +24,60 @@
     }
   }
 
-  function sanitizeName(name) {
-    return String(name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
+  function normalizeUser(name) {
+    const clean = String(name || '').trim().toUpperCase();
+    return ALLOWED_USERS.includes(clean) ? clean : null;
+  }
+
+  function getSignedInUser() {
+    try {
+      return normalizeUser(localStorage.getItem(AUTH_KEY));
+    } catch {
+      return null;
+    }
+  }
+
+  function isSignedIn() {
+    return Boolean(getSignedInUser());
   }
 
   function getPlayers() {
-    const stored = safeParse(localStorage.getItem(PLAYERS_KEY), null);
-    if (Array.isArray(stored) && stored.length > 0) {
-      return stored.map(sanitizeName).filter(Boolean);
-    }
-    return [...DEFAULT_PLAYERS];
-  }
-
-  function savePlayers(list) {
-    const clean = [];
-    const seen = new Set();
-    for (const raw of list) {
-      const n = sanitizeName(raw);
-      if (n && !seen.has(n.toLowerCase())) {
-        seen.add(n.toLowerCase());
-        clean.push(n);
-      }
-    }
-    if (clean.length === 0) clean.push(...DEFAULT_PLAYERS);
-    localStorage.setItem(PLAYERS_KEY, JSON.stringify(clean));
-    return clean;
+    return [...ALLOWED_USERS];
   }
 
   function getActivePlayer() {
-    const players = getPlayers();
-    const saved = sanitizeName(localStorage.getItem(ACTIVE_KEY));
-    if (saved && players.some(p => p.toLowerCase() === saved.toLowerCase())) {
-      return players.find(p => p.toLowerCase() === saved.toLowerCase());
-    }
-    localStorage.setItem(ACTIVE_KEY, players[0]);
-    return players[0];
+    return getSignedInUser();
   }
 
-  function setActivePlayer(name) {
-    const clean = sanitizeName(name);
-    if (!clean) return getActivePlayer();
-    const players = getPlayers();
-    let existing = players.find(p => p.toLowerCase() === clean.toLowerCase());
-    if (!existing) {
-      savePlayers([...players, clean]);
-      existing = clean;
+  function signIn(name, secretCode) {
+    const user = normalizeUser(name);
+    if (!user) {
+      return { ok: false, error: 'Only 3-letter names JOE or KIM can sign in.' };
     }
-    localStorage.setItem(ACTIVE_KEY, existing);
+    if (hashCode(secretCode) !== CODE_HASH) {
+      return { ok: false, error: 'Incorrect secret code.' };
+    }
+    try {
+      localStorage.setItem(AUTH_KEY, user);
+    } catch {}
+
+    // If a run finished right before signing in, save it automatically now!
+    let savedPending = null;
+    if (pendingScore) {
+      const toSave = pendingScore;
+      pendingScore = null;
+      savedPending = persistScore({ ...toSave, player: user });
+    }
+
     notifyChange();
-    return existing;
+    return { ok: true, user, savedPending };
   }
 
-  function addPlayer(name) {
-    const clean = sanitizeName(name);
-    if (!clean) return null;
-    const players = getPlayers();
-    const match = players.find(p => p.toLowerCase() === clean.toLowerCase());
-    if (match) {
-      return setActivePlayer(match);
-    }
-    savePlayers([...players, clean]);
-    return setActivePlayer(clean);
+  function signOut() {
+    try {
+      localStorage.removeItem(AUTH_KEY);
+    } catch {}
+    notifyChange();
   }
 
   function getAllScores() {
@@ -82,16 +86,16 @@
   }
 
   function saveAllScores(list) {
-    localStorage.setItem(SCORES_KEY, JSON.stringify(list));
+    try {
+      localStorage.setItem(SCORES_KEY, JSON.stringify(list));
+    } catch {}
     notifyChange();
   }
 
   function getScoresForGame(gameId, limit = 10) {
     const rows = getAllScores().filter(r => r.gameId === gameId);
     rows.sort((a, b) => {
-      if (a.lowerIsBetter && b.lowerIsBetter) {
-        return a.score - b.score;
-      }
+      if (a.lowerIsBetter && b.lowerIsBetter) return a.score - b.score;
       return b.score - a.score;
     });
     return rows.slice(0, limit);
@@ -113,20 +117,14 @@
     return Number(score || 0).toLocaleString();
   }
 
-  function submitScore({ gameId, gameTitle, score, player, meta = '', lowerIsBetter = false, unit = 'points' }) {
-    if (!gameId || typeof score !== 'number' || !Number.isFinite(score) || score <= 0) {
-      return { saved: false, isBest: false, rank: -1 };
-    }
-    const chosenPlayer = sanitizeName(player) || getActivePlayer();
-    addPlayer(chosenPlayer);
-
+  function persistScore({ gameId, gameTitle, score, player, meta = '', lowerIsBetter = false, unit = 'points' }) {
     const prevTop = getChampionForGame(gameId);
     const all = getAllScores();
     const entry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       gameId: String(gameId),
       gameTitle: String(gameTitle || gameId),
-      player: chosenPlayer,
+      player: normalizeUser(player) || 'JOE',
       score: Math.round(score),
       meta: String(meta || ''),
       lowerIsBetter: Boolean(lowerIsBetter),
@@ -144,10 +142,26 @@
 
     const rank = trimmed.findIndex(r => r.id === entry.id) + 1;
     const isBest = !prevTop || (entry.lowerIsBetter ? entry.score < prevTop.score : entry.score > prevTop.score);
-    return { saved: true, isBest, rank, entry };
+    return { saved: true, requiresSignIn: false, isBest, rank, entry };
+  }
+
+  let pendingScore = null;
+
+  function submitScore({ gameId, gameTitle, score, meta = '', lowerIsBetter = false, unit = 'points' }) {
+    if (!gameId || typeof score !== 'number' || !Number.isFinite(score) || score <= 0) {
+      return { saved: false, requiresSignIn: false, isBest: false, rank: -1 };
+    }
+    const user = getSignedInUser();
+    if (!user) {
+      pendingScore = { gameId, gameTitle: gameTitle || gameId, score: Math.round(score), meta, lowerIsBetter, unit };
+      openModal(gameId, true);
+      return { saved: false, requiresSignIn: true, isBest: false, rank: -1 };
+    }
+    return persistScore({ gameId, gameTitle, score, player: user, meta, lowerIsBetter, unit });
   }
 
   function clearGameScores(gameId) {
+    if (!isSignedIn()) return;
     if (gameId === 'all') {
       saveAllScores([]);
     } else {
@@ -155,7 +169,7 @@
     }
   }
 
-  // Listeners for reactive updates
+  // Reactive listeners
   const listeners = new Set();
   function onChange(fn) {
     listeners.add(fn);
@@ -165,23 +179,27 @@
     for (const fn of listeners) {
       try { fn(); } catch {}
     }
-    syncMountedButtons();
+    syncMountedUI();
     if (modalOpen) renderModal();
   }
 
   window.addEventListener('storage', (e) => {
-    if (e.key === PLAYERS_KEY || e.key === ACTIVE_KEY || e.key === SCORES_KEY) {
+    if (e.key === AUTH_KEY || e.key === SCORES_KEY) {
       notifyChange();
     }
   });
 
   // ================================================================
-  // Shared Best Score Board Modal & Topbar Controls
+  // Shared Best Score Board Modal, Login Box & Reminder Bar
   // ================================================================
   let modalEl = null;
   let modalOpen = false;
-  let modalTab = 'all'; // 'all' or a gameId
-  let defaultContextGameId = null;
+  let modalTab = 'all';
+  let showSwitchForm = false;
+  let loginErrorMsg = '';
+  let defaultContextGame = null;
+  let reminderDismissed = false;
+  let reminderEl = null;
 
   function escapeHtml(str) {
     return String(str || '')
@@ -189,6 +207,37 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function ensureReminderBar() {
+    if (reminderEl) return reminderEl;
+    const topbar = document.querySelector('.topbar');
+    if (!topbar) return null;
+
+    reminderEl = document.createElement('div');
+    reminderEl.className = 'sb-reminder';
+    reminderEl.hidden = true;
+    reminderEl.innerHTML = `
+      <div class="sb-reminder-inner">
+        <span>🔒 <strong>Not signed in</strong> — sign in as <strong>JOE</strong> or <strong>KIM</strong> to save your high scores.</span>
+        <div class="sb-reminder-actions">
+          <button type="button" id="sb-reminder-signin" class="btn btn-primary" style="padding:5px 12px; font-size:12.5px;">Sign In</button>
+          <button type="button" id="sb-reminder-dismiss" class="btn" style="padding:5px 9px; font-size:12px;" aria-label="Dismiss reminder">✕</button>
+        </div>
+      </div>
+    `;
+
+    topbar.insertAdjacentElement('afterend', reminderEl);
+
+    reminderEl.querySelector('#sb-reminder-signin').addEventListener('click', () => {
+      openModal(defaultContextGame ? defaultContextGame.id : 'all', true);
+    });
+    reminderEl.querySelector('#sb-reminder-dismiss').addEventListener('click', () => {
+      reminderDismissed = true;
+      reminderEl.hidden = true;
+    });
+
+    return reminderEl;
   }
 
   function ensureModal() {
@@ -212,23 +261,14 @@
           <button type="button" class="btn sb-close" aria-label="Close score board">✕</button>
         </div>
 
-        <div class="sb-player-bar">
-          <div class="sb-player-label">Active Player</div>
-          <div class="sb-player-row">
-            <div id="sb-player-chips" class="sb-player-chips"></div>
-            <form id="sb-add-player-form" class="sb-add-form">
-              <input id="sb-new-player" class="sb-input" type="text" maxlength="20" placeholder="Add player name..." aria-label="Add player name" />
-              <button type="submit" class="btn btn-primary" style="padding:6px 11px; font-size:12.5px;">+ Add</button>
-            </form>
-          </div>
-        </div>
+        <div id="sb-auth-area" class="sb-player-bar"></div>
 
         <div id="sb-tabs" class="sb-tabs" role="tablist"></div>
 
         <div id="sb-body" class="sb-body"></div>
 
         <div class="sb-footer">
-          <span class="sb-note">Scores save automatically in this browser under the active player.</span>
+          <span id="sb-footer-note" class="sb-note"></span>
           <button type="button" id="sb-clear-btn" class="btn btn-danger" style="padding:5px 10px; font-size:12px;">Reset Tab</button>
         </div>
       </div>
@@ -241,17 +281,8 @@
       if (e.target === modalEl) closeModal();
     });
 
-    modalEl.querySelector('#sb-add-player-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = modalEl.querySelector('#sb-new-player');
-      const val = sanitizeName(input.value);
-      if (!val) return;
-      addPlayer(val);
-      input.value = '';
-      renderModal();
-    });
-
     modalEl.querySelector('#sb-clear-btn').addEventListener('click', () => {
+      if (!isSignedIn()) return;
       const label = modalTab === 'all' ? 'ALL games' : 'this game';
       if (!confirm(`Clear saved best scores for ${label}?`)) return;
       clearGameScores(modalTab);
@@ -275,39 +306,114 @@
         map.set(g.id, { id: g.id, title: g.title, icon: g.icon || '🎮' });
       }
     }
-    // Include any game with recorded scores or current game context
     for (const r of getAllScores()) {
       if (!map.has(r.gameId)) {
         map.set(r.gameId, { id: r.gameId, title: r.gameTitle || r.gameId, icon: '🎮' });
       }
     }
-    if (defaultContextGameId && !map.has(defaultContextGameId.id)) {
-      map.set(defaultContextGameId.id, defaultContextGameId);
+    if (defaultContextGame && !map.has(defaultContextGame.id)) {
+      map.set(defaultContextGame.id, defaultContextGame);
     }
     return Array.from(map.values());
   }
 
-  function renderModal() {
-    const el = ensureModal();
-    const players = getPlayers();
-    const active = getActivePlayer();
+  function renderAuthArea(el) {
+    const authArea = el.querySelector('#sb-auth-area');
+    const signedUser = getSignedInUser();
 
-    // Player chips
-    const chipsEl = el.querySelector('#sb-player-chips');
-    chipsEl.innerHTML = '';
-    for (const p of players) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `pill${p === active ? ' active' : ''}`;
-      btn.textContent = p;
-      btn.addEventListener('click', () => {
-        setActivePlayer(p);
+    if (signedUser && !showSwitchForm) {
+      authArea.innerHTML = `
+        <div class="sb-signed-row">
+          <div class="sb-signed-badge">
+            <span class="sb-status-dot" aria-hidden="true"></span>
+            <span>Signed in as <strong>${escapeHtml(signedUser)}</strong></span>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" id="sb-switch-btn" class="btn" style="padding:5px 10px; font-size:12px;">Switch Player</button>
+            <button type="button" id="sb-signout-btn" class="btn" style="padding:5px 10px; font-size:12px;">Sign Out</button>
+          </div>
+        </div>
+      `;
+      authArea.querySelector('#sb-switch-btn').addEventListener('click', () => {
+        showSwitchForm = true;
+        loginErrorMsg = '';
         renderModal();
       });
-      chipsEl.appendChild(btn);
+      authArea.querySelector('#sb-signout-btn').addEventListener('click', () => {
+        signOut();
+        reminderDismissed = false;
+        showSwitchForm = false;
+        loginErrorMsg = '';
+        renderModal();
+      });
+      return;
     }
 
-    // Tabs
+    const pendingBanner = pendingScore
+      ? `<div class="sb-pending-banner">Sign in to save your <strong>${escapeHtml(formatScore(pendingScore.score, pendingScore.unit))}</strong> score on ${escapeHtml(pendingScore.gameTitle)}!</div>`
+      : '';
+
+    authArea.innerHTML = `
+      ${pendingBanner}
+      <div class="sb-player-label">${signedUser ? 'Switch Player (JOE or KIM)' : 'Arcade Sign-In (JOE or KIM only)'}</div>
+      <form id="sb-login-form" class="sb-login-form" autocomplete="off">
+        <div class="sb-quick-names">
+          <button type="button" class="pill sb-pick-name" data-name="JOE">JOE</button>
+          <button type="button" class="pill sb-pick-name" data-name="KIM">KIM</button>
+        </div>
+        <input id="sb-name-input" class="sb-input sb-input-initials" type="text" maxlength="3" placeholder="JOE / KIM" aria-label="3-letter player name" required />
+        <input id="sb-code-input" class="sb-input" type="password" placeholder="Secret code" aria-label="Secret code" required />
+        <button type="submit" class="btn btn-primary" style="padding:6px 13px; font-size:12.5px;">Sign In</button>
+        ${signedUser ? `<button type="button" id="sb-cancel-switch" class="btn" style="padding:6px 10px; font-size:12px;">Cancel</button>` : ''}
+      </form>
+      <div id="sb-login-error" class="sb-login-error"${loginErrorMsg ? '' : ' hidden'}>${escapeHtml(loginErrorMsg)}</div>
+    `;
+
+    const nameInput = authArea.querySelector('#sb-name-input');
+    const codeInput = authArea.querySelector('#sb-code-input');
+
+    authArea.querySelectorAll('.sb-pick-name').forEach(btn => {
+      btn.addEventListener('click', () => {
+        nameInput.value = btn.dataset.name;
+        authArea.querySelectorAll('.sb-pick-name').forEach(b => b.classList.toggle('active', b === btn));
+        codeInput.focus();
+      });
+    });
+
+    nameInput.addEventListener('input', () => {
+      nameInput.value = nameInput.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+      authArea.querySelectorAll('.sb-pick-name').forEach(b => b.classList.toggle('active', b.dataset.name === nameInput.value));
+    });
+
+    const cancelBtn = authArea.querySelector('#sb-cancel-switch');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', () => {
+        showSwitchForm = false;
+        loginErrorMsg = '';
+        renderModal();
+      });
+    }
+
+    authArea.querySelector('#sb-login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const res = signIn(nameInput.value, codeInput.value);
+      if (!res.ok) {
+        loginErrorMsg = res.error;
+        renderModal();
+        return;
+      }
+      loginErrorMsg = '';
+      showSwitchForm = false;
+      renderModal();
+    });
+  }
+
+  function renderModal() {
+    const el = ensureModal();
+    const signedUser = getSignedInUser();
+
+    renderAuthArea(el);
+
     const known = getKnownGames();
     if (modalTab !== 'all' && !known.some(g => g.id === modalTab)) {
       modalTab = 'all';
@@ -331,21 +437,24 @@
       tabsEl.appendChild(t);
     }
 
-    // Body
     const bodyEl = el.querySelector('#sb-body');
     const clearBtn = el.querySelector('#sb-clear-btn');
+    const footerNote = el.querySelector('#sb-footer-note');
     const allScores = getAllScores();
+
+    footerNote.textContent = signedUser
+      ? `Stays signed in as ${signedUser} on this browser.`
+      : 'Sign in as JOE or KIM to record new high scores.';
 
     if (modalTab === 'all') {
       clearBtn.textContent = 'Reset All';
-      clearBtn.hidden = allScores.length === 0;
+      clearBtn.hidden = !signedUser || allScores.length === 0;
 
       if (known.length === 0 && allScores.length === 0) {
         bodyEl.innerHTML = `<div class="sb-empty">Play any arcade game to post the first high score!</div>`;
         return;
       }
 
-      // Champions Grid + Recent Top Runs
       let html = `<div class="sb-champs-grid">`;
       for (const g of known) {
         const champ = getChampionForGame(g.id);
@@ -366,7 +475,6 @@
       }
       html += `</div>`;
 
-      // Player trophy tally
       const counts = new Map();
       for (const g of known) {
         const champ = getChampionForGame(g.id);
@@ -387,10 +495,12 @@
     } else {
       const scores = getScoresForGame(modalTab, 10);
       clearBtn.textContent = 'Reset Game';
-      clearBtn.hidden = scores.length === 0;
+      clearBtn.hidden = !signedUser || scores.length === 0;
 
       if (scores.length === 0) {
-        bodyEl.innerHTML = `<div class="sb-empty">No high scores recorded here yet. Play a round as <strong>${escapeHtml(active)}</strong> to claim #1!</div>`;
+        bodyEl.innerHTML = `<div class="sb-empty">${signedUser
+          ? `No high scores recorded here yet. Play a round as <strong>${escapeHtml(signedUser)}</strong> to claim #1!`
+          : 'No high scores yet. Sign in as <strong>JOE</strong> or <strong>KIM</strong> to claim #1!'}</div>`;
         return;
       }
 
@@ -412,39 +522,61 @@
     }
   }
 
-  function openModal(initialGameId) {
+  function openModal(initialGameId, focusSignIn = false) {
     ensureModal();
     if (initialGameId) {
       modalTab = initialGameId;
-    } else if (defaultContextGameId) {
-      modalTab = defaultContextGameId.id;
+    } else if (defaultContextGame) {
+      modalTab = defaultContextGame.id;
     } else {
       modalTab = 'all';
     }
+    if (focusSignIn && isSignedIn()) {
+      showSwitchForm = true;
+    }
+    loginErrorMsg = '';
     modalOpen = true;
     modalEl.hidden = false;
     renderModal();
+    if (focusSignIn) {
+      const input = modalEl.querySelector('#sb-name-input');
+      if (input) input.focus();
+    }
   }
 
   function closeModal() {
     if (!modalEl) return;
     modalOpen = false;
+    showSwitchForm = false;
     modalEl.hidden = true;
   }
 
-  // Mountable topbar buttons (Player chip + Best Scores button)
+  // Mountable topbar buttons & login reminder sync
   const mountedPlayerBtns = [];
 
-  function syncMountedButtons() {
-    const active = getActivePlayer();
+  function syncMountedUI() {
+    const user = getSignedInUser();
     for (const btn of mountedPlayerBtns) {
-      btn.textContent = `👤 ${active}`;
+      if (user) {
+        btn.textContent = `👤 ${user}`;
+        btn.className = 'btn sb-player-btn';
+        btn.title = `Signed in as ${user} — click to switch or sign out`;
+      } else {
+        btn.textContent = '🔒 Sign In';
+        btn.className = 'btn btn-primary sb-player-btn';
+        btn.title = 'Sign in as JOE or KIM to save high scores';
+      }
+    }
+
+    const bar = ensureReminderBar();
+    if (bar) {
+      bar.hidden = Boolean(user) || reminderDismissed;
     }
   }
 
   function mountTopbarControls({ container, gameId = null, gameTitle = null, icon = '🎮' } = {}) {
     if (gameId) {
-      defaultContextGameId = { id: gameId, title: gameTitle || gameId, icon };
+      defaultContextGame = { id: gameId, title: gameTitle || gameId, icon };
     }
     const target = container || document.querySelector('.topbar');
     if (!target) return;
@@ -454,10 +586,7 @@
 
     const playerBtn = document.createElement('button');
     playerBtn.type = 'button';
-    playerBtn.className = 'btn sb-player-btn';
-    playerBtn.title = 'Switch or add player name';
-    playerBtn.textContent = `👤 ${getActivePlayer()}`;
-    playerBtn.addEventListener('click', () => openModal(gameId || 'all'));
+    playerBtn.addEventListener('click', () => openModal(gameId || 'all', !isSignedIn()));
     mountedPlayerBtns.push(playerBtn);
 
     const scoresBtn = document.createElement('button');
@@ -465,7 +594,7 @@
     scoresBtn.className = 'btn sb-scores-btn';
     scoresBtn.title = 'Open Arcade Best Score Board';
     scoresBtn.textContent = '🏆 Best Scores';
-    scoresBtn.addEventListener('click', () => openModal(gameId || 'all'));
+    scoresBtn.addEventListener('click', () => openModal(gameId || 'all', false));
 
     wrap.appendChild(playerBtn);
     wrap.appendChild(scoresBtn);
@@ -473,7 +602,6 @@
     if (container) {
       container.prepend(wrap);
     } else {
-      // Insert cleanly before the last child (usually theme toggle) or append
       const themeBtn = target.querySelector('#theme-toggle');
       if (themeBtn && themeBtn.parentElement === target) {
         target.insertBefore(wrap, themeBtn);
@@ -481,13 +609,18 @@
         target.appendChild(wrap);
       }
     }
+
+    syncMountedUI();
   }
 
   window.ArcadeScoreboard = {
+    ALLOWED_USERS,
     getPlayers,
     getActivePlayer,
-    setActivePlayer,
-    addPlayer,
+    getSignedInUser,
+    isSignedIn,
+    signIn,
+    signOut,
     getAllScores,
     getScoresForGame,
     getChampionForGame,

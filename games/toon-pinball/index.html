@@ -742,21 +742,25 @@
       function finishGame() {
         gameOver = true;
         updateHUD('Game Over');
-        let result = { saved: false, isBest: false, rank: -1 };
-        const player = window.ArcadeScoreboard ? window.ArcadeScoreboard.getActivePlayer() : 'Joe';
+        let result = { saved: false, requiresSignIn: false, isBest: false, rank: -1 };
+        const player = window.ArcadeScoreboard ? window.ArcadeScoreboard.getActivePlayer() : null;
         if (window.ArcadeScoreboard && score > 0) {
           result = window.ArcadeScoreboard.submitScore({
             gameId: 'toon-pinball',
             gameTitle: 'Toon Pinball',
             score,
-            player,
             meta: T.name
           });
         }
-        gameoverTitle.textContent = result.isBest ? `👑 New Best, ${player}!` : `Final Score: ${score.toLocaleString()}`;
-        gameoverSub.textContent = result.saved
-          ? `Saved as ${player} (#${result.rank} on Toon Pinball · ${T.name}).`
-          : 'Hit Play Again for another round!';
+        if (result.requiresSignIn) {
+          gameoverTitle.textContent = `Score: ${score.toLocaleString()}`;
+          gameoverSub.textContent = 'Sign in as JOE or KIM in the popup to save this score!';
+        } else {
+          gameoverTitle.textContent = result.isBest ? `👑 New Best, ${player}!` : `Final Score: ${score.toLocaleString()}`;
+          gameoverSub.textContent = result.saved
+            ? `Saved as ${player} (#${result.rank} on Toon Pinball · ${T.name}).`
+            : 'Hit Play Again for another round!';
+        }
         gameoverBox.hidden = false;
         updateBestReadout();
       }
