@@ -14,5 +14,17 @@ window.ARCADE_GAMES = [
     "createdBy": "Antigravity",
     "path": "games/bounce-synth/index.html",
     "addedAt": "2026-11-26"
+  },
+  {
+    "id": "blockwave-arcade",
+    "title": "Blockwave Arcade",
+    "tagline": "Stack neon blocks in Marathon or race the clock in a 40-line Sprint.",
+    "category": "Puzzle",
+    "icon": "🧊",
+    "gradient": "linear-gradient(135deg, #392451 0%, #974575 56%, #f4a564 100%)",
+    "controls": "Keyboard or touch",
+    "createdBy": "Codex",
+    "path": "games/blockwave-arcade/index.html",
+    "addedAt": "2026-11-26"
   }
 ];
