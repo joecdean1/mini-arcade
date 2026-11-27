@@ -28,6 +28,18 @@ window.ARCADE_GAMES = [
     "addedAt": "2026-11-26"
   },
   {
+    "id": "kresson-golf",
+    "title": "Kresson Golf",
+    "tagline": "Play all 18 holes of Kresson Golf Course in 3D, solo or head to head, with a three-tap swing, animated golfers and real ball flight.",
+    "category": "Sports",
+    "icon": "⛳",
+    "gradient": "linear-gradient(135deg, #15803d 0%, #0e7490 55%, #1e3a8a 100%)",
+    "controls": "Keyboard / Mouse / Touch",
+    "createdBy": "Claude",
+    "path": "games/kresson-golf/index.html",
+    "addedAt": "2026-11-26"
+  },
+  {
     "id": "channel-flip-pinball",
     "title": "Channel Flip Pinball",
     "tagline": "Flip between the ’87 Ninja Turtles and ’92 Batman. Clear both features to start multiball.",
