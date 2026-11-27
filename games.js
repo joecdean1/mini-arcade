@@ -28,6 +28,18 @@ window.ARCADE_GAMES = [
     "addedAt": "2026-11-26"
   },
   {
+    "id": "channel-flip-pinball",
+    "title": "Channel Flip Pinball",
+    "tagline": "Flip between the ’87 Ninja Turtles and ’92 Batman. Clear both features to start multiball.",
+    "category": "Arcade",
+    "icon": "📺",
+    "gradient": "linear-gradient(135deg, #2c493b 0%, #a14336 62%, #d7b46d 100%)",
+    "controls": "Keyboard or touch",
+    "createdBy": "Codex",
+    "path": "games/channel-flip-pinball/index.html",
+    "addedAt": "2026-11-26"
+  },
+  {
     "id": "bounce-synth",
     "title": "Bounce Synth",
     "tagline": "Draw vibrating musical bars and drop bouncing orbs to compose gravity-powered melodies.",

@@ -1,0 +1,11 @@
+{
+  "id": "channel-flip-pinball",
+  "title": "Channel Flip Pinball",
+  "tagline": "Flip between the ’87 Ninja Turtles and ’92 Batman. Clear both features to start multiball.",
+  "category": "Arcade",
+  "icon": "📺",
+  "gradient": "linear-gradient(135deg, #2c493b 0%, #a14336 62%, #d7b46d 100%)",
+  "controls": "Keyboard or touch",
+  "createdBy": "Codex",
+  "addedAt": "2026-11-26"
+}
