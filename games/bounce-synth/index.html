@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bounce Synth — Mini Arcade</title>
+  <link rel="stylesheet" href="../../styles.css" />
+  <script>
+    (() => {
+      const saved = localStorage.getItem('mini-arcade-theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+    })();
+  </script>
+  <style>
+    .game-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .control-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .select-input {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--fg);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .select-input:focus {
+      border-color: var(--primary);
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      height: clamp(420px, calc(100vh - 205px), 740px);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      background: var(--bg-card);
+    }
+
+    #stage {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .hud-tip {
+      pointer-events: none;
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+    }
+
+    .note-pill {
+      pointer-events: none;
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+      opacity: 0;
+      transition: opacity 150ms ease;
+    }
+
+    .sound-prompt {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: none;
+      background: var(--primary);
+      color: var(--primary-fg);
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(99, 102, 241, 0.35);
+    }
+
+    .sound-prompt.hidden {
+      display: none;
+    }
+
+    .kbd-hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .kbd-hint kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--fg);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="group" style="gap:12px;">
+      <a href="../../index.html" class="btn">← Arcade</a>
+      <div class="brand">
+        <span class="brand-mark">🎵</span>
+        <span>Bounce Synth</span>
+      </div>
+    </div>
+
+    <div class="group">
+      <button id="theme-toggle" class="btn" title="Switch light or dark theme">Light Mode</button>
+    </div>
+  </header>
+
+  <main class="game-shell">
+    <!-- Top Controls -->
+    <div class="controls-row">
+      <div class="group" role="group" aria-label="Tools">
+        <button id="tool-draw" class="btn btn-primary">Draw Bar</button>
+        <button id="tool-fling" class="btn">Fling Orb</button>
+        <button id="tool-erase" class="btn">Erase</button>
+        <button id="btn-undo" class="btn" title="Undo last bar (Z)">Undo</button>
+      </div>
+
+      <div class="group">
+        <label class="control-label">
+          <span>Scale</span>
+          <select id="scale-select" class="select-input">
+            <option value="pentatonic">Pentatonic</option>
+            <option value="dreamy">Dreamy Maj7</option>
+            <option value="midnight">Midnight Min9</option>
+            <option value="arcade">Arcade</option>
+          </select>
+        </label>
+
+        <button id="btn-auto" class="btn">Emitter: On</button>
+        <button id="btn-sound" class="btn">Sound: Off</button>
+      </div>
+    </div>
+
+    <!-- Canvas -->
+    <div id="stage-wrap" class="stage-wrap">
+      <canvas id="stage"></canvas>
+      <div id="hud-tip" class="hud-tip">
+        Drag to draw bars · Shorter = higher pitch · Drag top ring to move emitter · Right-click bar to erase
+      </div>
+      <div id="note-pill" class="note-pill">C4</div>
+      <button id="sound-prompt" class="sound-prompt">Click anywhere to enable audio</button>
+    </div>
+
+    <!-- Bottom Presets & Tempo -->
+    <div class="controls-row">
+      <div class="group">
+        <span class="control-label" style="margin-right:2px;">Presets:</span>
+        <button data-preset="waterfall" class="preset-btn btn">Waterfall</button>
+        <button data-preset="pingpong" class="preset-btn btn">Ping-Pong</button>
+        <button data-preset="xylophone" class="preset-btn btn">Xylophone</button>
+        <button data-preset="clear" class="preset-btn btn btn-danger">Clear</button>
+      </div>
+
+      <div class="group">
+        <span class="kbd-hint">
+          <kbd>Space</kbd> drop · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> tools · <kbd>Z</kbd> undo
+        </span>
+        <label class="control-label" style="margin-left:6px;">
+          <span>Tempo</span>
+          <input id="tempo-slider" type="range" min="1" max="5" step="1" value="3" style="width:76px; accent-color:var(--primary);" />
+        </label>
+        <button id="btn-drop" class="btn btn-primary">+ Drop Orb</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const wrap = document.getElementById('stage-wrap');
+      const hudTip = document.getElementById('hud-tip');
+      const soundPrompt = document.getElementById('sound-prompt');
+      const notePill = document.getElementById('note-pill');
+      const themeBtn = document.getElementById('theme-toggle');
+
+      const btnDraw = document.getElementById('tool-draw');
+      const btnFling = document.getElementById('tool-fling');
+      const btnErase = document.getElementById('tool-erase');
+      const btnUndo = document.getElementById('btn-undo');
+      const scaleSelect = document.getElementById('scale-select');
+      const btnAuto = document.getElementById('btn-auto');
+      const btnSound = document.getElementById('btn-sound');
+      const btnDrop = document.getElementById('btn-drop');
+      const tempoSlider = document.getElementById('tempo-slider');
+      const presetBtns = document.querySelectorAll('.preset-btn');
+
+      const SCALES = {
+        pentatonic: {
+          wave: 'triangle',
+          overtone: 'sine',
+          notes: [
+            { name: 'C3', f: 130.81 }, { name: 'D3', f: 146.83 }, { name: 'E3', f: 164.81 },
+            { name: 'G3', f: 196.00 }, { name: 'A3', f: 220.00 }, { name: 'C4', f: 261.63 },
+            { name: 'D4', f: 293.66 }, { name: 'E4', f: 329.63 }, { name: 'G4', f: 392.00 },
+            { name: 'A4', f: 440.00 }, { name: 'C5', f: 523.25 }, { name: 'D5', f: 587.33 },
+            { name: 'E5', f: 659.25 }
+          ]
+        },
+        dreamy: {
+          wave: 'sine',
+          overtone: 'triangle',
+          notes: [
+            { name: 'F3', f: 174.61 }, { name: 'A3', f: 220.00 }, { name: 'C4', f: 261.63 },
+            { name: 'E4', f: 329.63 }, { name: 'G4', f: 392.00 }, { name: 'A4', f: 440.00 },
+            { name: 'B4', f: 493.88 }, { name: 'C5', f: 523.25 }, { name: 'D5', f: 587.33 },
+            { name: 'E5', f: 659.25 }, { name: 'G5', f: 783.99 }, { name: 'A5', f: 880.00 }
+          ]
+        },
+        midnight: {
+          wave: 'triangle',
+          overtone: 'sine',
+          notes: [
+            { name: 'A2', f: 110.00 }, { name: 'C3', f: 130.81 }, { name: 'E3', f: 164.81 },
+            { name: 'G3', f: 196.00 }, { name: 'B3', f: 246.94 }, { name: 'C4', f: 261.63 },
+            { name: 'D4', f: 293.66 }, { name: 'E4', f: 329.63 }, { name: 'G4', f: 392.00 },
+            { name: 'A4', f: 440.00 }, { name: 'B4', f: 493.88 }, { name: 'D5', f: 587.33 }
+          ]
+        },
+        arcade: {
+          wave: 'square',
+          overtone: 'triangle',
+          notes: [
+            { name: 'C3', f: 130.81 }, { name: 'Eb3', f: 155.56 }, { name: 'F3', f: 174.61 },
+            { name: 'G3', f: 196.00 }, { name: 'Bb3', f: 233.08 }, { name: 'C4', f: 261.63 },
+            { name: 'Eb4', f: 311.13 }, { name: 'F4', f: 349.23 }, { name: 'G4', f: 392.00 },
+            { name: 'Bb4', f: 466.16 }, { name: 'C5', f: 523.25 }, { name: 'Eb5', f: 622.25 }
+          ]
+        }
+      };
+
+      // Theme sync
+      let theme = {
+        isLight: false,
+        bg: '#161b29',
+        grid: 'rgba(255,255,255,0.055)',
+        fg: '#f1f5f9',
+        muted: '#94a3b8',
+        primary: '#6366f1',
+        palette: ['#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#fb7185', '#fb923c', '#facc15', '#4ade80', '#2dd4bf']
+      };
+
+      function syncTheme() {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        const isLight = current === 'light';
+        const styles = getComputedStyle(document.documentElement);
+        theme.isLight = isLight;
+        theme.bg = styles.getPropertyValue('--bg-card').trim() || (isLight ? '#ffffff' : '#161b29');
+        theme.grid = styles.getPropertyValue('--grid-dot').trim() || (isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.055)');
+        theme.fg = styles.getPropertyValue('--fg').trim() || (isLight ? '#0f172a' : '#f1f5f9');
+        theme.muted = styles.getPropertyValue('--muted').trim() || (isLight ? '#64748b' : '#94a3b8');
+        theme.primary = styles.getPropertyValue('--primary').trim() || (isLight ? '#4f46e5' : '#6366f1');
+        theme.palette = isLight
+          ? ['#0284c7', '#4f46e5', '#9333ea', '#db2777', '#e11d48', '#ea580c', '#ca8a04', '#16a34a', '#0d9488']
+          : ['#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#fb7185', '#fb923c', '#facc15', '#4ade80', '#2dd4bf'];
+        themeBtn.textContent = isLight ? 'Dark Mode' : 'Light Mode';
+      }
+
+      themeBtn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        const next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('mini-arcade-theme', next);
+        syncTheme();
+      });
+      syncTheme();
+
+      // Web Audio Synth with echo delay
+      let audioCtx = null;
+      let masterGain = null;
+      let soundEnabled = false;
+      let userMuted = false;
+
+      function initAudio() {
+        if (userMuted) return;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+
+          const compressor = audioCtx.createDynamicsCompressor();
+          compressor.threshold.value = -16;
+          compressor.ratio.value = 6;
+
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.42;
+
+          const delayNode = audioCtx.createDelay(1.0);
+          delayNode.delayTime.value = 0.24;
+
+          const delayFeedback = audioCtx.createGain();
+          delayFeedback.gain.value = 0.28;
+
+          const delayFilter = audioCtx.createBiquadFilter();
+          delayFilter.type = 'lowpass';
+          delayFilter.frequency.value = 2400;
+
+          const wetGain = audioCtx.createGain();
+          wetGain.gain.value = 0.26;
+
+          masterGain.connect(compressor);
+          masterGain.connect(delayNode);
+          delayNode.connect(delayFilter);
+          delayFilter.connect(delayFeedback);
+          delayFeedback.connect(delayNode);
+          delayFilter.connect(wetGain);
+          wetGain.connect(compressor);
+          compressor.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        soundEnabled = true;
+        updateSoundUI();
+      }
+
+      function updateSoundUI() {
+        btnSound.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+        if (soundEnabled || userMuted) {
+          soundPrompt.classList.add('hidden');
+        } else {
+          soundPrompt.classList.remove('hidden');
+        }
+      }
+
+      let notePillTimeout = null;
+      function showNoteBadge(name, color) {
+        notePill.textContent = name;
+        notePill.style.color = color;
+        notePill.style.opacity = '1';
+        clearTimeout(notePillTimeout);
+        notePillTimeout = setTimeout(() => {
+          notePill.style.opacity = '0';
+        }, 650);
+      }
+
+      function playNote(noteIndex, velocityNorm) {
+        const scale = SCALES[currentScale];
+        const idx = Math.max(0, Math.min(scale.notes.length - 1, noteIndex));
+        const note = scale.notes[idx];
+        const color = getColorForIndex(idx, scale.notes.length);
+        showNoteBadge(note.name, color);
+
+        if (!soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+
+        const now = audioCtx.currentTime;
+        const vol = Math.max(0.08, Math.min(0.36, velocityNorm * 0.34));
+        const decay = currentScale === 'arcade' ? 0.24 : 0.64 - (idx / scale.notes.length) * 0.22;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+
+        osc.type = scale.wave;
+        osc.frequency.setValueAtTime(note.f, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(currentScale === 'arcade' ? 2800 : 1800 + velocityNorm * 2200, now);
+        filter.frequency.exponentialRampToValueAtTime(420, now + decay);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+
+        osc.start(now);
+        osc.stop(now + decay + 0.03);
+
+        const osc2 = audioCtx.createOscillator();
+        const gain2 = audioCtx.createGain();
+        osc2.type = scale.overtone;
+        osc2.frequency.setValueAtTime(note.f * 2, now);
+
+        gain2.gain.setValueAtTime(0.0001, now);
+        gain2.gain.linearRampToValueAtTime(vol * 0.24, now + 0.005);
+        gain2.gain.exponentialRampToValueAtTime(0.0001, now + decay * 0.45);
+
+        osc2.connect(gain2);
+        gain2.connect(masterGain);
+
+        osc2.start(now);
+        osc2.stop(now + decay * 0.5 + 0.03);
+      }
+
+      // Canvas sizing
+      let W = 800;
+      let H = 500;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resizeCanvas() {
+        const rect = wrap.getBoundingClientRect();
+        const prevW = W;
+        const prevH = H;
+        W = Math.max(300, Math.floor(rect.width));
+        H = Math.max(320, Math.floor(rect.height));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (prevW > 0 && prevH > 0 && (prevW !== W || prevH !== H) && bars.length > 0) {
+          const sx = W / prevW;
+          const sy = H / prevH;
+          for (const b of bars) {
+            b.x1 *= sx; b.x2 *= sx;
+            b.y1 *= sy; b.y2 *= sy;
+            b.len = Math.hypot(b.x2 - b.x1, b.y2 - b.y1);
+          }
+          emitter.x = Math.max(24, Math.min(W - 24, emitter.x * sx));
+          emitter.y = Math.max(20, Math.min(H - 60, emitter.y * sy));
+        }
+      }
+
+      // State
+      let tool = 'draw';
+      let currentScale = 'pentatonic';
+      let autoEmit = true;
+      let emitTimer = 0;
+      let nextBarId = 1;
+
+      const TEMPO_INTERVALS = [1.85, 1.35, 0.95, 0.65, 0.42];
+      let emitInterval = TEMPO_INTERVALS[2];
+
+      const emitter = { x: 200, y: 34, r: 13, pulse: 0 };
+      let bars = [];
+      let orbs = [];
+      let particles = [];
+      let ripples = [];
+
+      let pointerDown = false;
+      let draggingEmitter = false;
+      let dragStart = null;
+      let dragCurrent = null;
+      let hoverPos = null;
+
+      function getNoteIndexForLength(len) {
+        const scale = SCALES[currentScale];
+        const count = scale.notes.length;
+        const t = Math.max(0, Math.min(1, (len - 32) / (260 - 32)));
+        return Math.round((1 - t) * (count - 1));
+      }
+
+      function getColorForIndex(idx, total) {
+        const p = theme.palette;
+        const pIdx = Math.floor((idx / Math.max(1, total - 1)) * (p.length - 1));
+        return p[Math.max(0, Math.min(p.length - 1, pIdx))];
+      }
+
+      function addBar(x1, y1, x2, y2) {
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        if (len < 18) return null;
+        const bar = {
+          id: nextBarId++,
+          x1, y1, x2, y2,
+          len,
+          vib: 0,
+          vibPhase: 0,
+          glow: 0.45
+        };
+        bars.push(bar);
+        return bar;
+      }
+
+      function spawnOrb(x, y, vx = 0, vy = 0) {
+        if (orbs.length >= 24) orbs.shift();
+        const color = theme.palette[Math.floor(Math.random() * theme.palette.length)];
+        orbs.push({
+          x, y, vx, vy,
+          r: 7,
+          color,
+          trail: [],
+          lastHitId: -1,
+          lastHitTime: 0
+        });
+        emitter.pulse = 1;
+      }
+
+      function loadPreset(name) {
+        bars = [];
+        orbs = [];
+        particles = [];
+        ripples = [];
+        emitTimer = emitInterval * 0.65;
+
+        if (name === 'waterfall') {
+          emitter.x = W * 0.22;
+          emitter.y = 32;
+          addBar(W * 0.10, H * 0.26, W * 0.36, H * 0.35);
+          addBar(W * 0.56, H * 0.43, W * 0.32, H * 0.52);
+          addBar(W * 0.24, H * 0.64, W * 0.48, H * 0.72);
+          addBar(W * 0.72, H * 0.66, W * 0.50, H * 0.80);
+          addBar(W * 0.68, H * 0.88, W * 0.86, H * 0.78);
+          addBar(W * 0.75, H * 0.35, W * 0.89, H * 0.43);
+          spawnOrb(emitter.x, emitter.y + 8, 12, 0);
+        } else if (name === 'pingpong') {
+          emitter.x = W * 0.50;
+          emitter.y = 32;
+          addBar(W * 0.42, H * 0.33, W * 0.58, H * 0.36);
+          addBar(W * 0.67, H * 0.52, W * 0.82, H * 0.41);
+          addBar(W * 0.18, H * 0.44, W * 0.34, H * 0.56);
+          addBar(W * 0.24, H * 0.80, W * 0.46, H * 0.88);
+          addBar(W * 0.54, H * 0.88, W * 0.76, H * 0.79);
+          spawnOrb(emitter.x - 10, emitter.y + 8, -22, 0);
+        } else if (name === 'xylophone') {
+          emitter.x = W * 0.18;
+          emitter.y = 30;
+          const count = 8;
+          for (let i = 0; i < count; i++) {
+            const t = i / (count - 1);
+            const cx = W * (0.14 + t * 0.72);
+            const cy = H * (0.32 + t * 0.48);
+            const halfLen = (88 - t * 52) * Math.min(1.1, W / 640);
+            const angle = 0.25;
+            addBar(
+              cx - Math.cos(angle) * halfLen,
+              cy - Math.sin(angle) * halfLen,
+              cx + Math.cos(angle) * halfLen,
+              cy + Math.sin(angle) * halfLen
+            );
+          }
+          spawnOrb(emitter.x, emitter.y + 8, 50, 0);
+        } else if (name === 'clear') {
+          emitter.x = W * 0.50;
+          emitter.y = 32;
+        }
+
+        presetBtns.forEach(btn => {
+          const isMatch = btn.dataset.preset === name && name !== 'clear';
+          btn.style.borderColor = isMatch ? 'var(--primary)' : '';
+        });
+      }
+
+      function setTool(nextTool) {
+        tool = nextTool;
+        const map = { draw: btnDraw, fling: btnFling, erase: btnErase };
+        Object.entries(map).forEach(([k, el]) => {
+          el.className = k === tool ? 'btn btn-primary' : 'btn';
+        });
+
+        if (tool === 'draw') {
+          canvas.style.cursor = 'crosshair';
+          hudTip.textContent = 'Drag to draw bars · Shorter = higher pitch · Drag top ring to move emitter · Right-click bar to erase';
+        } else if (tool === 'fling') {
+          canvas.style.cursor = 'pointer';
+          hudTip.textContent = 'Click to drop an orb, or drag & release to slingshot it';
+        } else {
+          canvas.style.cursor = 'not-allowed';
+          hudTip.textContent = 'Click or drag across bars to erase them';
+        }
+      }
+
+      btnDraw.addEventListener('click', () => { initAudio(); setTool('draw'); });
+      btnFling.addEventListener('click', () => { initAudio(); setTool('fling'); });
+      btnErase.addEventListener('click', () => { initAudio(); setTool('erase'); });
+      btnUndo.addEventListener('click', () => { bars.pop(); });
+
+      scaleSelect.addEventListener('change', (e) => {
+        initAudio();
+        currentScale = e.target.value;
+      });
+
+      btnAuto.addEventListener('click', () => {
+        initAudio();
+        autoEmit = !autoEmit;
+        btnAuto.textContent = autoEmit ? 'Emitter: On' : 'Emitter: Off';
+        btnAuto.style.borderColor = autoEmit ? '' : 'var(--warning)';
+      });
+
+      btnSound.addEventListener('click', () => {
+        if (soundEnabled) {
+          soundEnabled = false;
+          userMuted = true;
+          updateSoundUI();
+        } else {
+          userMuted = false;
+          initAudio();
+        }
+      });
+
+      soundPrompt.addEventListener('click', () => {
+        userMuted = false;
+        initAudio();
+      });
+
+      btnDrop.addEventListener('click', () => {
+        initAudio();
+        spawnOrb(emitter.x + (Math.random() - 0.5) * 8, emitter.y + 8, (Math.random() - 0.5) * 28, 10);
+      });
+
+      tempoSlider.addEventListener('input', (e) => {
+        emitInterval = TEMPO_INTERVALS[Number(e.target.value) - 1] || 0.95;
+      });
+
+      presetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          initAudio();
+          loadPreset(btn.dataset.preset);
+        });
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          initAudio();
+          spawnOrb(emitter.x + (Math.random() - 0.5) * 8, emitter.y + 8, (Math.random() - 0.5) * 28, 10);
+        } else if (e.key === '1') {
+          setTool('draw');
+        } else if (e.key === '2') {
+          setTool('fling');
+        } else if (e.key === '3') {
+          setTool('erase');
+        } else if (e.key.toLowerCase() === 'z') {
+          bars.pop();
+        }
+      });
+
+      function distToSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const l2 = dx * dx + dy * dy;
+        let t = 0;
+        if (l2 > 0) {
+          t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+        }
+        const cx = x1 + t * dx;
+        const cy = y1 + t * dy;
+        return { dist: Math.hypot(px - cx, py - cy), cx, cy, t };
+      }
+
+      function eraseAt(x, y) {
+        bars = bars.filter(b => distToSegment(x, y, b.x1, b.y1, b.x2, b.y2).dist > 14);
+      }
+
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const pos = getPointerPos(e);
+        eraseAt(pos.x, pos.y);
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) {
+          const pos = getPointerPos(e);
+          eraseAt(pos.x, pos.y);
+          return;
+        }
+        initAudio();
+        canvas.setPointerCapture(e.pointerId);
+        const pos = getPointerPos(e);
+        pointerDown = true;
+
+        if (Math.hypot(pos.x - emitter.x, pos.y - emitter.y) <= emitter.r + 10) {
+          draggingEmitter = true;
+          canvas.style.cursor = 'grabbing';
+          return;
+        }
+
+        if (tool === 'erase') {
+          eraseAt(pos.x, pos.y);
+          return;
+        }
+
+        dragStart = pos;
+        dragCurrent = pos;
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const pos = getPointerPos(e);
+        hoverPos = pos;
+
+        if (draggingEmitter) {
+          emitter.x = Math.max(20, Math.min(W - 20, pos.x));
+          emitter.y = Math.max(18, Math.min(H - 60, pos.y));
+          return;
+        }
+
+        if (!pointerDown) {
+          if (Math.hypot(pos.x - emitter.x, pos.y - emitter.y) <= emitter.r + 10) {
+            canvas.style.cursor = 'grab';
+          } else {
+            canvas.style.cursor = tool === 'draw' ? 'crosshair' : tool === 'fling' ? 'pointer' : 'not-allowed';
+          }
+          return;
+        }
+
+        if (tool === 'erase') {
+          eraseAt(pos.x, pos.y);
+          return;
+        }
+
+        dragCurrent = pos;
+      });
+
+      function endPointer() {
+        if (draggingEmitter) {
+          draggingEmitter = false;
+          pointerDown = false;
+          canvas.style.cursor = tool === 'draw' ? 'crosshair' : tool === 'fling' ? 'pointer' : 'not-allowed';
+          return;
+        }
+        if (!pointerDown) return;
+        pointerDown = false;
+
+        if (dragStart && dragCurrent) {
+          if (tool === 'draw') {
+            const created = addBar(dragStart.x, dragStart.y, dragCurrent.x, dragCurrent.y);
+            if (created) {
+              const nIdx = getNoteIndexForLength(created.len);
+              playNote(nIdx, 0.45);
+              created.vib = 0.55;
+            }
+          } else if (tool === 'fling') {
+            const dx = dragStart.x - dragCurrent.x;
+            const dy = dragStart.y - dragCurrent.y;
+            if (Math.hypot(dx, dy) < 8) {
+              spawnOrb(dragStart.x, dragStart.y, (Math.random() - 0.5) * 30, 0);
+            } else {
+              const scale = 3.3;
+              const vx = Math.max(-720, Math.min(720, dx * scale));
+              const vy = Math.max(-720, Math.min(720, dy * scale));
+              spawnOrb(dragStart.x, dragStart.y, vx, vy);
+            }
+          }
+        }
+        dragStart = null;
+        dragCurrent = null;
+      }
+
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      // Physics Loop
+      const GRAVITY = 520;
+      const SUBSTEPS = 4;
+      let lastTime = performance.now();
+
+      function stepPhysics(dt, nowMs) {
+        if (autoEmit) {
+          emitTimer += dt;
+          if (emitTimer >= emitInterval) {
+            emitTimer -= emitInterval;
+            spawnOrb(emitter.x + (Math.random() - 0.5) * 4, emitter.y + 8, (Math.random() - 0.5) * 14, 15);
+          }
+        }
+
+        emitter.pulse = Math.max(0, emitter.pulse - dt * 3.5);
+
+        for (const b of bars) {
+          if (b.vib > 0.001) {
+            b.vib *= Math.pow(0.06, dt);
+            b.vibPhase += dt * 52;
+          } else {
+            b.vib = 0;
+          }
+          b.glow = Math.max(0, b.glow - dt * 2.2);
+        }
+
+        const subDt = dt / SUBSTEPS;
+
+        for (let s = 0; s < SUBSTEPS; s++) {
+          for (const orb of orbs) {
+            orb.vy += GRAVITY * subDt;
+            orb.x += orb.vx * subDt;
+            orb.y += orb.vy * subDt;
+
+            if (orb.x < orb.r) {
+              orb.x = orb.r;
+              orb.vx = Math.abs(orb.vx) * 0.85;
+            } else if (orb.x > W - orb.r) {
+              orb.x = W - orb.r;
+              orb.vx = -Math.abs(orb.vx) * 0.85;
+            }
+
+            for (const b of bars) {
+              const hit = distToSegment(orb.x, orb.y, b.x1, b.y1, b.x2, b.y2);
+              const minDist = orb.r + 3.4;
+
+              if (hit.dist < minDist) {
+                let nx = orb.x - hit.cx;
+                let ny = orb.y - hit.cy;
+                let nLen = Math.hypot(nx, ny);
+                if (nLen < 0.0001) {
+                  nx = -(b.y2 - b.y1);
+                  ny = b.x2 - b.x1;
+                  nLen = Math.hypot(nx, ny) || 1;
+                }
+                nx /= nLen;
+                ny /= nLen;
+
+                orb.x = hit.cx + nx * (minDist + 0.2);
+                orb.y = hit.cy + ny * (minDist + 0.2);
+
+                const vn = orb.vx * nx + orb.vy * ny;
+                if (vn < 0) {
+                  const impactSpeed = -vn;
+                  const restitution = 0.87;
+                  orb.vx -= (1 + restitution) * vn * nx;
+                  orb.vy -= (1 + restitution) * vn * ny;
+
+                  const speed = Math.hypot(orb.vx, orb.vy);
+                  if (speed > 720) {
+                    orb.vx = (orb.vx / speed) * 720;
+                    orb.vy = (orb.vy / speed) * 720;
+                  }
+
+                  if (impactSpeed > 28 && (orb.lastHitId !== b.id || nowMs - orb.lastHitTime > 75)) {
+                    orb.lastHitId = b.id;
+                    orb.lastHitTime = nowMs;
+
+                    const nIdx = getNoteIndexForLength(b.len);
+                    const total = SCALES[currentScale].notes.length;
+                    const color = getColorForIndex(nIdx, total);
+                    const velNorm = Math.min(1, impactSpeed / 360);
+
+                    playNote(nIdx, velNorm);
+
+                    b.vib = Math.max(b.vib, 0.35 + velNorm * 0.65);
+                    b.vibPhase = 0;
+                    b.glow = 1;
+                    orb.color = color;
+
+                    ripples.push({
+                      x: hit.cx,
+                      y: hit.cy,
+                      r: 4,
+                      maxR: 24 + velNorm * 24,
+                      alpha: 0.75,
+                      color
+                    });
+
+                    const sparkCount = 4 + Math.floor(velNorm * 4);
+                    for (let k = 0; k < sparkCount; k++) {
+                      const ang = Math.atan2(ny, nx) + (Math.random() - 0.5) * 1.4;
+                      const spd = 45 + Math.random() * 115 * velNorm;
+                      particles.push({
+                        x: hit.cx,
+                        y: hit.cy,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd,
+                        life: 1,
+                        r: 1.8 + Math.random() * 1.6,
+                        color
+                      });
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        orbs = orbs.filter(orb => {
+          orb.trail.push({ x: orb.x, y: orb.y });
+          if (orb.trail.length > 15) orb.trail.shift();
+          return orb.y < H + 40 && orb.y > -280;
+        });
+
+        ripples = ripples.filter(rp => {
+          rp.r += dt * 80;
+          rp.alpha -= dt * 1.85;
+          return rp.alpha > 0.01 && rp.r < rp.maxR;
+        });
+
+        particles = particles.filter(pt => {
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 180 * dt;
+          pt.life -= dt * 2.4;
+          return pt.life > 0.02;
+        });
+      }
+
+      function draw() {
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Dot grid
+        ctx.fillStyle = theme.grid;
+        const spacing = 26;
+        for (let gx = spacing / 2; gx < W; gx += spacing) {
+          for (let gy = spacing / 2; gy < H; gy += spacing) {
+            ctx.beginPath();
+            ctx.arc(gx, gy, 1.15, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Emitter
+        ctx.save();
+        const eRadius = emitter.r + emitter.pulse * 4;
+        ctx.strokeStyle = autoEmit ? theme.primary : theme.muted;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(emitter.x, emitter.y, eRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = autoEmit ? theme.primary : theme.muted;
+        ctx.globalAlpha = 0.22 + emitter.pulse * 0.35;
+        ctx.beginPath();
+        ctx.arc(emitter.x, emitter.y, eRadius - 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Ripples
+        for (const rp of ripples) {
+          ctx.save();
+          ctx.strokeStyle = rp.color;
+          ctx.globalAlpha = Math.max(0, rp.alpha);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Vibrating Bars
+        const scaleNotes = SCALES[currentScale].notes;
+        for (const b of bars) {
+          const nIdx = getNoteIndexForLength(b.len);
+          const color = getColorForIndex(nIdx, scaleNotes.length);
+
+          const mx = (b.x1 + b.x2) * 0.5;
+          const my = (b.y1 + b.y2) * 0.5;
+          const nx = -(b.y2 - b.y1) / (b.len || 1);
+          const ny = (b.x2 - b.x1) / (b.len || 1);
+          const offset = Math.sin(b.vibPhase) * b.vib * 11;
+          const cx = mx + nx * offset;
+          const cy = my + ny * offset;
+
+          ctx.save();
+          if (b.glow > 0.02) {
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = b.glow * (theme.isLight ? 0.32 : 0.48);
+            ctx.lineWidth = 11 + b.glow * 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(b.x1, b.y1);
+            ctx.quadraticCurveTo(cx, cy, b.x2, b.y2);
+            ctx.stroke();
+          }
+
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 4.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(b.x1, b.y1);
+          ctx.quadraticCurveTo(cx, cy, b.x2, b.y2);
+          ctx.stroke();
+
+          ctx.fillStyle = theme.isLight ? '#ffffff' : '#0b0d14';
+          for (const [ex, ey] of [[b.x1, b.y1], [b.x2, b.y2]]) {
+            ctx.beginPath();
+            ctx.arc(ex, ey, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Drag preview
+        if (pointerDown && dragStart && dragCurrent && !draggingEmitter) {
+          if (tool === 'draw') {
+            const len = Math.hypot(dragCurrent.x - dragStart.x, dragCurrent.y - dragStart.y);
+            const nIdx = getNoteIndexForLength(Math.max(20, len));
+            const color = getColorForIndex(nIdx, scaleNotes.length);
+            const noteName = scaleNotes[nIdx].name;
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.setLineDash([6, 5]);
+            ctx.beginPath();
+            ctx.moveTo(dragStart.x, dragStart.y);
+            ctx.lineTo(dragCurrent.x, dragCurrent.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            if (len >= 18) {
+              const lx = (dragStart.x + dragCurrent.x) * 0.5;
+              const ly = (dragStart.y + dragCurrent.y) * 0.5 - 12;
+              ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+              ctx.textAlign = 'center';
+              ctx.fillStyle = color;
+              ctx.fillText(noteName, lx, ly);
+            }
+            ctx.restore();
+          } else if (tool === 'fling') {
+            ctx.save();
+            ctx.strokeStyle = theme.primary;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(dragStart.x, dragStart.y);
+            ctx.lineTo(dragCurrent.x, dragCurrent.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = theme.primary;
+            ctx.beginPath();
+            ctx.arc(dragStart.x, dragStart.y, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Erase ring
+        if (tool === 'erase' && hoverPos) {
+          ctx.save();
+          ctx.strokeStyle = '#ef4444';
+          ctx.globalAlpha = 0.7;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(hoverPos.x, hoverPos.y, 14, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Sparks
+        for (const pt of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Orbs
+        for (const orb of orbs) {
+          if (orb.trail.length > 1) {
+            for (let i = 1; i < orb.trail.length; i++) {
+              const p0 = orb.trail[i - 1];
+              const p1 = orb.trail[i];
+              const frac = i / orb.trail.length;
+              ctx.save();
+              ctx.strokeStyle = orb.color;
+              ctx.globalAlpha = frac * (theme.isLight ? 0.35 : 0.45);
+              ctx.lineWidth = orb.r * 1.45 * frac;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(p0.x, p0.y);
+              ctx.lineTo(p1.x, p1.y);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+
+          ctx.save();
+          ctx.fillStyle = orb.color;
+          ctx.globalAlpha = theme.isLight ? 0.22 : 0.32;
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r + 3.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = orb.color;
+          ctx.beginPath();
+          ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(255,255,255,0.65)';
+          ctx.beginPath();
+          ctx.arc(orb.x - 2, orb.y - 2, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        stepPhysics(dt, now);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      resizeCanvas();
+      new ResizeObserver(resizeCanvas).observe(wrap);
+      loadPreset('waterfall');
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

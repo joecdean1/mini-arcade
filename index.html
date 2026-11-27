@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Arcade</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Apply saved theme before paint
+    (() => {
+      const saved = localStorage.getItem('mini-arcade-theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a href="index.html" class="brand">
+      <span class="brand-mark">✦</span>
+      <span>Mini Arcade</span>
+      <span id="game-count" class="badge">0 games</span>
+    </a>
+
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button id="theme-toggle" class="btn" title="Switch light or dark theme">Light Mode</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <h1>Local Game Shelf</h1>
+        <p>Playable mini-games & interactive toys saved locally. Add new games anytime inside <code>games/</code>.</p>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <div id="category-pills" class="pills"></div>
+      <input id="search-input" class="search-input" type="search" placeholder="Filter games..." aria-label="Filter games" />
+    </section>
+
+    <section id="games-grid" class="grid"></section>
+    <div id="empty-state" class="empty-state" style="display:none;">
+      No games match your filter yet.
+    </div>
+  </main>
+
+  <script src="games.js"></script>
+  <script>
+    (() => {
+      const games = Array.isArray(window.ARCADE_GAMES) ? window.ARCADE_GAMES : [];
+      const grid = document.getElementById('games-grid');
+      const emptyState = document.getElementById('empty-state');
+      const pillsEl = document.getElementById('category-pills');
+      const searchEl = document.getElementById('search-input');
+      const countEl = document.getElementById('game-count');
+      const themeBtn = document.getElementById('theme-toggle');
+
+      let activeCategory = 'All';
+      let query = '';
+
+      function updateThemeBtn() {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        themeBtn.textContent = current === 'dark' ? 'Light Mode' : 'Dark Mode';
+      }
+
+      themeBtn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        const next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('mini-arcade-theme', next);
+        updateThemeBtn();
+      });
+      updateThemeBtn();
+
+      countEl.textContent = `${games.length} ${games.length === 1 ? 'game' : 'games'}`;
+
+      // Build category filter pills
+      const categories = ['All', ...new Set(games.map(g => g.category))];
+      function renderPills() {
+        pillsEl.innerHTML = '';
+        for (const cat of categories) {
+          const btn = document.createElement('button');
+          btn.className = `pill${cat === activeCategory ? ' active' : ''}`;
+          btn.textContent = cat;
+          btn.addEventListener('click', () => {
+            activeCategory = cat;
+            renderPills();
+            renderGames();
+          });
+          pillsEl.appendChild(btn);
+        }
+      }
+
+      function renderGames() {
+        const q = query.trim().toLowerCase();
+        const filtered = games.filter(g => {
+          const matchCat = activeCategory === 'All' || g.category === activeCategory;
+          const matchText = !q ||
+            g.title.toLowerCase().includes(q) ||
+            g.tagline.toLowerCase().includes(q) ||
+            g.category.toLowerCase().includes(q);
+          return matchCat && matchText;
+        });
+
+        grid.innerHTML = '';
+
+        if (filtered.length === 0) {
+          emptyState.style.display = 'block';
+          return;
+        }
+        emptyState.style.display = 'none';
+
+        for (const g of filtered) {
+          const card = document.createElement('a');
+          card.href = g.path;
+          card.className = 'card';
+          card.innerHTML = `
+            <div class="card-banner" style="background: ${g.gradient || 'linear-gradient(135deg, #4f46e5, #06b6d4)'};">
+              <span class="card-icon" aria-hidden="true">${g.icon || '🎮'}</span>
+              <span class="card-category">${g.category || 'Game'}</span>
+            </div>
+            <div class="card-body">
+              <h2 class="card-title">${g.title}</h2>
+              <p class="card-desc">${g.tagline}</p>
+              <div class="card-footer">
+                <span>${g.controls || 'Interactive'}</span>
+                <span class="btn btn-primary" style="padding:5px 10px; font-size:12px;">Play →</span>
+              </div>
+            </div>
+          `;
+          grid.appendChild(card);
+        }
+
+        // Next game slot helper card when viewing All without search filter
+        if (activeCategory === 'All' && !q) {
+          const slot = document.createElement('div');
+          slot.className = 'card card-slot';
+          slot.innerHTML = `
+            <div style="font-size:28px; opacity:0.65;">＋</div>
+            <div style="font-weight:600; font-size:15px;">Ready for your next game</div>
+            <div style="font-size:13px; color:var(--muted); max-width:240px; line-height:1.5;">
+              Drop a new game into <code>games/&lt;name&gt;/index.html</code> and register it in <code>games.js</code>.
+            </div>
+          `;
+          grid.appendChild(slot);
+        }
+      }
+
+      searchEl.addEventListener('input', (e) => {
+        query = e.target.value;
+        renderGames();
+      });
+
+      renderPills();
+      renderGames();
+    })();
+  </script>
+</body>
+</html>
