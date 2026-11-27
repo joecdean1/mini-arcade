@@ -162,8 +162,44 @@ button, select, input {
 
 .hero h1 {
   margin: 0 0 6px;
-  font-size: 28px;
+  font-size: 32px;
   letter-spacing: -0.03em;
+}
+
+.arcade-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f472b6;
+  background: rgba(244, 114, 182, 0.12);
+  border: 1px solid rgba(244, 114, 182, 0.28);
+}
+
+:root[data-theme="light"] .arcade-eyebrow {
+  color: #db2777;
+  background: rgba(219, 39, 119, 0.08);
+  border-color: rgba(219, 39, 119, 0.22);
+}
+
+.arcade-title {
+  background: linear-gradient(125deg, #a5b4fc 0%, #f472b6 55%, #fbbf24 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+:root[data-theme="light"] .arcade-title {
+  background: linear-gradient(125deg, #4f46e5 0%, #db2777 60%, #d97706 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .hero p {

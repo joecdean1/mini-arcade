@@ -1,6 +1,6 @@
-# Mini Arcade
+# Joe & Kim's Arcade
 
-A zero-dependency local web shelf for mini-games and interactive toys (works offline, too).
+A zero-dependency web shelf for our custom mini-games and interactive toys (live at https://joecdean1.github.io/mini-arcade/ and works offline, too).
 
 ## Run Locally
 
