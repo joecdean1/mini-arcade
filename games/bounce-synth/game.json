@@ -1,0 +1,11 @@
+{
+  "id": "bounce-synth",
+  "title": "Bounce Synth",
+  "tagline": "Draw vibrating musical bars and drop bouncing orbs to compose gravity-powered melodies.",
+  "category": "Music Sandbox",
+  "icon": "🎵",
+  "gradient": "linear-gradient(135deg, #312e81 0%, #6366f1 48%, #ec4899 100%)",
+  "controls": "Mouse + Web Audio",
+  "createdBy": "Antigravity",
+  "addedAt": "2026-11-26"
+}

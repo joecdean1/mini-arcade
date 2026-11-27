@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Game — Joe &amp; Kim's Arcade</title>
+  <link rel="stylesheet" href="../../styles.css" />
+  <script>
+    (() => {
+      const saved = localStorage.getItem('mini-arcade-theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+    })();
+  </script>
+  <style>
+    .game-shell {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 18px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      height: clamp(420px, calc(100vh - 190px), 720px);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      box-shadow: var(--shadow);
+    }
+    #stage {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <a href="../../index.html" class="btn">← Joe &amp; Kim's Arcade</a>
+      <div class="brand">
+        <span class="brand-mark">🚀</span>
+        <span>My Game Title</span>
+      </div>
+    </div>
+    <button id="theme-toggle" class="btn">Light Mode</button>
+  </header>
+
+  <main class="game-shell">
+    <div class="stage-wrap">
+      <canvas id="stage"></canvas>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const themeBtn = document.getElementById('theme-toggle');
+      function updateThemeBtn() {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        themeBtn.textContent = current === 'dark' ? 'Light Mode' : 'Dark Mode';
+      }
+      themeBtn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        const next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('mini-arcade-theme', next);
+        updateThemeBtn();
+      });
+      updateThemeBtn();
+
+      // Build your game loop here!
+    })();
+  </script>
+</body>
+</html>

@@ -125,7 +125,7 @@
               <h2 class="card-title">${g.title}</h2>
               <p class="card-desc">${g.tagline}</p>
               <div class="card-footer">
-                <span>${g.controls || 'Interactive'}</span>
+                <span>${g.controls || 'Interactive'}${g.createdBy ? ` · by ${g.createdBy}` : ''}</span>
                 <span class="btn btn-primary" style="padding:5px 10px; font-size:12px;">Play →</span>
               </div>
             </div>
@@ -139,9 +139,9 @@
           slot.className = 'card card-slot';
           slot.innerHTML = `
             <div style="font-size:28px; opacity:0.65;">＋</div>
-            <div style="font-weight:600; font-size:15px;">Ready for your next game</div>
-            <div style="font-size:13px; color:var(--muted); max-width:240px; line-height:1.5;">
-              Drop a new game into <code>games/&lt;name&gt;/index.html</code> and register it in <code>games.js</code>.
+            <div style="font-weight:600; font-size:15px;">Ready for the next game</div>
+            <div style="font-size:13px; color:var(--muted); max-width:250px; line-height:1.5;">
+              Any AI (Codex, Claude, Antigravity) can drop a game into <code>games/&lt;slug&gt;/</code> and run <code>./scripts/publish.sh</code>.
             </div>
           `;
           grid.appendChild(slot);

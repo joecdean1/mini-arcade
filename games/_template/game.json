@@ -1,0 +1,11 @@
+{
+  "id": "my-game-slug",
+  "title": "My Game Title",
+  "tagline": "Short, fun one-sentence description of the game.",
+  "category": "Arcade",
+  "icon": "🚀",
+  "gradient": "linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%)",
+  "controls": "Keyboard / Mouse",
+  "createdBy": "Codex",
+  "addedAt": "2026-11-26"
+}
