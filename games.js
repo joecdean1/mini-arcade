@@ -4,6 +4,18 @@
 
 window.ARCADE_GAMES = [
   {
+    "id": "toon-pinball",
+    "title": "Toon Pinball",
+    "tagline": "80s & 90s Saturday morning cartoon pinball with 4 retro table themes, multiball, and synth SFX.",
+    "category": "Arcade",
+    "icon": "🕹️",
+    "gradient": "linear-gradient(135deg, #16a34a 0%, #6366f1 52%, #f43f5e 100%)",
+    "controls": "Keyboard / Touch",
+    "createdBy": "Antigravity",
+    "path": "games/toon-pinball/index.html",
+    "addedAt": "2026-11-26"
+  },
+  {
     "id": "bounce-synth",
     "title": "Bounce Synth",
     "tagline": "Draw vibrating musical bars and drop bouncing orbs to compose gravity-powered melodies.",

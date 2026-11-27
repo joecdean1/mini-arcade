@@ -24,7 +24,7 @@
         <span id="game-count" class="badge">0 games</span>
       </a>
 
-      <div style="display:flex; align-items:center; gap:8px;">
+      <div id="topbar-right" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <button id="scene-toggle" class="scene-btn" title="Switch cosmic backdrop scene">
           <span class="scene-dot" aria-hidden="true"></span>
           <span id="scene-name">Binary Sunset</span>
@@ -53,8 +53,14 @@
   </div>
 
   <script src="games.js"></script>
+  <script src="scoreboard.js"></script>
   <script>
     (() => {
+      if (window.ArcadeScoreboard) {
+        window.ArcadeScoreboard.mountTopbarControls({
+          container: document.getElementById('topbar-right')
+        });
+      }
       const games = Array.isArray(window.ARCADE_GAMES) ? window.ARCADE_GAMES : [];
       const grid = document.getElementById('games-grid');
       const emptyState = document.getElementById('empty-state');
@@ -128,6 +134,10 @@
         emptyState.style.display = 'none';
 
         for (const g of filtered) {
+          const champ = window.ArcadeScoreboard ? window.ArcadeScoreboard.getChampionForGame(g.id) : null;
+          const footerLeft = champ
+            ? `<span class="card-champ">👑 ${champ.player} · ${window.ArcadeScoreboard.formatScore(champ.score, champ.unit)}</span>`
+            : `<span>${g.controls || 'Ready to play'}</span>`;
           const card = document.createElement('a');
           card.href = g.path;
           card.className = 'card';
@@ -140,13 +150,17 @@
               <h2 class="card-title">${g.title}</h2>
               <p class="card-desc">${g.tagline}</p>
               <div class="card-footer">
-                <span>${g.controls || 'Ready to play'}</span>
+                ${footerLeft}
                 <span class="btn btn-primary" style="padding:6px 14px; font-size:13px;">Play →</span>
               </div>
             </div>
           `;
           grid.appendChild(card);
         }
+      }
+
+      if (window.ArcadeScoreboard) {
+        window.ArcadeScoreboard.onChange(renderGames);
       }
 
       searchEl.addEventListener('input', (e) => {

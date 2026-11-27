@@ -112,6 +112,7 @@ input{accent-color:#be5990}#files{width:100%;font-size:11px}
   <header class="topbar">
     <a href="../../index.html" class="btn">← Joe &amp; Kim's Arcade</a>
     <div class="wordmark"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MSA0OCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJhIiB4Mj0iLjQiIHkyPSIxIiBncmFkaWVudFVuaXRzPSJvYmplY3RCb3VuZGluZ0JveCI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmYWU5NSIvPjxzdG9wIG9mZnNldD0iLjQ0IiBzdG9wLWNvbG9yPSIjZmY1NzljIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYmYzY2U5Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGcgZmlsbD0idXJsKCNhKSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNyAzKSBza2V3WCgtMTMpIj48cGF0aCBkPSJNMSAxNGgxMnYxMkgxek0xIDI5aDEydjEySDF6TTE2IDFoMTJ2MTJIMTZ6TTE2IDE2aDEydjEySDE2ek0xNiAzMWgxMnYxMEgxNnpNMzEgMWgxMnYxMkgzMXpNMzEgMTZoMTJ2MTJIMzF6Ii8+PC9nPjwvc3ZnPgo=" width="27" height="25"><span>BLOCKWAVE <b>ARCADE</b></span></div>
+    <div id="topbar-right" style="display:flex; align-items:center; gap:8px;"></div>
   </header>
   <main class="arcade-layout">
     <aside class="instructions-panel" aria-label="Game controls and instructions">
@@ -633,6 +634,14 @@ function makeSoundtrack(settings, saveSettings) {
     const ranked=[...currentRecords(),run].sort((a,b)=> mode==='marathon' ? b.score-a.score :
       Number(b.won)-Number(a.won)||(a.won?a.time-b.time:b.lines-a.lines)||b.score-a.score);
     scores=[...scores.filter(r=>r.mode!==mode),...ranked.slice(0,20)]; store('scores',scores);
+    if (window.ArcadeScoreboard && game.score > 0) {
+      window.ArcadeScoreboard.submitScore({
+        gameId: 'blockwave-arcade',
+        gameTitle: 'Blockwave Arcade',
+        score: game.score,
+        meta: mode === 'sprint' ? `Sprint · ${game.lines} lines` : `Marathon · Lvl ${game.level}`
+      });
+    }
   }
   function events() {
     for (const event of game.events.splice(0)) {
@@ -767,6 +776,18 @@ function makeSoundtrack(settings, saveSettings) {
   demo();requestAnimationFrame(frame);
 })();
 </script>
+  <script src="../../games.js"></script>
+  <script src="../../scoreboard.js"></script>
+  <script>
+    if (window.ArcadeScoreboard) {
+      window.ArcadeScoreboard.mountTopbarControls({
+        container: document.getElementById('topbar-right'),
+        gameId: 'blockwave-arcade',
+        gameTitle: 'Blockwave Arcade',
+        icon: '🧊'
+      });
+    }
+  </script>
   <script type="text/plain" id="credits">Girls Like You by The Spin Wires, from The Spin Wires EP. CC BY-NC 4.0. Recording transcoded to AAC.
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 

@@ -108,7 +108,9 @@
       </div>
     </div>
 
-    <button id="theme-toggle" class="btn" title="Switch light or dark theme">Light Mode</button>
+    <div class="group" id="topbar-right">
+      <button id="theme-toggle" class="btn" title="Switch light or dark theme">Light Mode</button>
+    </div>
   </header>
 
   <main class="arcade-layout">
@@ -199,8 +201,18 @@
     </section>
   </main>
 
+  <script src="../../games.js"></script>
+  <script src="../../scoreboard.js"></script>
   <script>
     (() => {
+      if (window.ArcadeScoreboard) {
+        window.ArcadeScoreboard.mountTopbarControls({
+          container: document.getElementById('topbar-right'),
+          gameId: 'bounce-synth',
+          gameTitle: 'Bounce Synth',
+          icon: '🎵'
+        });
+      }
       const canvas = document.getElementById('stage');
       const ctx = canvas.getContext('2d');
       const wrap = document.getElementById('stage-wrap');

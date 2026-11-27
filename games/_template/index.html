@@ -39,7 +39,9 @@
         <span>My Game Title</span>
       </div>
     </div>
-    <button id="theme-toggle" class="btn">Light Mode</button>
+    <div id="topbar-right" style="display:flex; align-items:center; gap:8px;">
+      <button id="theme-toggle" class="btn">Light Mode</button>
+    </div>
   </header>
 
   <main class="arcade-layout">
@@ -69,8 +71,18 @@
     </section>
   </main>
 
+  <script src="../../games.js"></script>
+  <script src="../../scoreboard.js"></script>
   <script>
     (() => {
+      if (window.ArcadeScoreboard) {
+        window.ArcadeScoreboard.mountTopbarControls({
+          container: document.getElementById('topbar-right'),
+          gameId: 'my-game-slug',
+          gameTitle: 'My Game Title',
+          icon: '🚀'
+        });
+      }
       const themeBtn = document.getElementById('theme-toggle');
       function updateThemeBtn() {
         const current = document.documentElement.getAttribute('data-theme') || 'dark';
