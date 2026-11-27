@@ -139,15 +139,16 @@ input{accent-color:#be5990}#files{width:100%;font-size:11px}
       </section>
       <details class="instructions-section guide" id="guide" open>
         <summary>How to play</summary>
-        <p>Fill a row to clear it. Clear four at once with a straight piece. Any arrow starts or resumes play.</p>
+        <p>Fill a row to clear it. Clear four at once with a straight piece.</p>
         <div class="kbd-grid">
-          <span class="kbd-keys"><kbd>←</kbd><kbd>→</kbd></span><span>Move</span>
-          <span class="kbd-keys"><kbd>↑</kbd><kbd>X</kbd></span><span>Rotate right</span>
-          <span class="kbd-keys"><kbd>Z</kbd></span><span>Rotate left</span>
-          <span class="kbd-keys"><kbd>↓</kbd></span><span>Soft drop</span>
-          <span class="kbd-keys"><kbd>Space</kbd></span><span>Hard drop</span>
+          <span class="kbd-keys"><kbd>&lt;</kbd><kbd>,</kbd></span><span>Move left</span>
+          <span class="kbd-keys"><kbd>&gt;</kbd><kbd>.</kbd></span><span>Move right</span>
+          <span class="kbd-keys"><kbd>←</kbd></span><span>Rotate left</span>
+          <span class="kbd-keys"><kbd>→</kbd></span><span>Rotate right</span>
+          <span class="kbd-keys"><kbd>↓</kbd></span><span>Hard drop</span>
+          <span class="kbd-keys"><kbd>S</kbd></span><span>Soft drop</span>
           <span class="kbd-keys"><kbd>C</kbd></span><span>Hold piece</span>
-          <span class="kbd-keys"><kbd>P</kbd></span><span>Pause</span>
+          <span class="kbd-keys"><kbd>Space</kbd></span><span>Pause / resume</span>
         </div>
         <p class="gesture-help">Tap to rotate. Drag sideways to move. Swipe down to drop or up to hold.</p>
       </details>
@@ -555,13 +556,13 @@ function makeSoundtrack(settings, saveSettings) {
   const sound = makeSoundtrack(settings,saveSettings);
   let scores = read('scores',[]); if (!Array.isArray(scores)) scores = [];
   let mode = settings.mode === 'sprint' ? 'sprint' : 'marathon', state = 'ready', pending = null;
-  let previous = 0, lastPaint = 0, lastHud = '', lastMinis = '', lastPiece = '';
+  let previous = 0, lastPaint = 0, lastHud = '', lastMinis = '', lastPiece = '', resumeOnInput = false;
   let heldLeft = false, heldRight = false, soft = false, direction = 0, delay = 0, drag = null;
   const pad = (n,width=2) => String(Math.floor(n)).padStart(width,'0');
   const time = ms => Math.floor(ms/60000)+':'+pad((ms/1000)%60)+'.'+Math.floor(ms%1000/100);
   const focusBoard = () => board.focus({preventScroll:true});
   const status = text => { get('status').textContent = text; };
-  function resetInput() { heldLeft=false; heldRight=false; soft=false; direction=0; delay=0; drag=null; }
+  function resetInput() { pressedKeys.clear(); heldLeft=false; heldRight=false; soft=false; direction=0; delay=0; drag=null; }
   function currentRecords() { return scores.filter(r => r.mode === mode); }
   function records() {
     const list = get('records'); list.replaceChildren();
@@ -624,7 +625,7 @@ function makeSoundtrack(settings, saveSettings) {
     game.active={type:'T',x:4,y:6,r:0}; game.queue=['I','S','L']; game.held='O'; game.events=[]; state='ready'; sync();
   }
   function start() { pending=null; game.reset(mode); clearField(); previous=performance.now(); state='playing'; sync(); focusBoard(); sound.sfx('start'); }
-  function pause() { if(state!=='playing')return; resetInput(); state='paused'; sync(); }
+  function pause(forFocusLoss=false) { if(state!=='playing')return; resumeOnInput=forFocusLoss; resetInput(); state='paused'; sync(); }
   function resume() { if(state!=='paused'||pending)return; resetInput(); previous=performance.now(); state='playing'; sync(); focusBoard(); }
   function primary() { if(pending)return; if(state==='playing')pause(); else if(state==='paused')resume(); else start(); }
   function saveRun() {
@@ -667,25 +668,42 @@ function makeSoundtrack(settings, saveSettings) {
     if(action==='left')heldLeft=false; else if(action==='right')heldRight=false; else return;
     direction=heldLeft&&heldRight?direction:heldLeft?-1:heldRight?1:0; delay=90;
   }
-  const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rotate',KeyX:'rotate',KeyZ:'back',Space:'drop',KeyC:'hold',ShiftLeft:'hold',ShiftRight:'hold'};
+  const keyActions = {
+    ArrowLeft:'back', ArrowRight:'rotate', ArrowUp:'rotate', ArrowDown:'drop',
+    KeyZ:'back', KeyX:'rotate', KeyS:'down', KeyC:'hold', Comma:'left', Period:'right'
+  };
+  const pressedKeys = new Map();
+  function keyAction(event) {
+    if (event.key === '<' || event.key === ',') return 'left';
+    if (event.key === '>' || event.key === '.') return 'right';
+    return keyActions[event.code || event.key];
+  }
   function takeControl() {
     if(state==='ready')start(); else if(state==='paused')resume(); else if(state==='playing')focusBoard();
   }
   document.addEventListener('keydown',event=>{
-    const code=event.code||event.key, arrow=code.startsWith('Arrow');
+    const code=event.code||event.key, action=keyAction(event);
+    const steering=code.startsWith('Arrow')||action==='left'||action==='right';
     if(event.metaKey||event.altKey||event.ctrlKey||event.isComposing||event.target.closest('input,select,textarea,[contenteditable="true"]'))return;
     if(pending){if(code==='Escape'){event.preventDefault();cancel();} return;}
-    if(code==='KeyP'||code==='Escape'){
+    const space=code==='Space'||event.key===' ';
+    if(event.target.closest('button,a,summary')&&(code==='Enter'||space))return;
+    if(space||code==='KeyP'||code==='Escape'){
       if(state==='playing'||state==='paused'){event.preventDefault();if(!event.repeat)primary();}return;
     }
-    if(event.target.closest('button,a,summary')&&(code==='Enter'||code==='Space'))return;
     if(code==='Enter'){event.preventDefault();if(!event.repeat)primary();return;}
-    const action=keys[code]; if(!action||state==='over'||(!arrow&&state!=='playing'))return;
+    if(!action||state==='over'||(!steering&&state==='ready'))return;
     event.preventDefault(); if(event.repeat)return;
-    if(arrow)takeControl();
+    if(state==='paused'&&(!steering||!resumeOnInput))return;
+    if(steering)takeControl();
+    pressedKeys.set(code,action);
     press(action);
   });
-  document.addEventListener('keyup',event=>release(keys[event.code||event.key]));
+  document.addEventListener('keyup',event=>{
+    const code=event.code||event.key;
+    release(pressedKeys.get(code));
+    pressedKeys.delete(code);
+  });
   document.querySelectorAll('[data-act]').forEach(button=>{
     const action=button.dataset.act;
     button.addEventListener('pointerdown',e=>{
@@ -723,10 +741,11 @@ function makeSoundtrack(settings, saveSettings) {
   get('action').onclick=primary;get('restart').onclick=()=>confirmAction(mode);get('cancel').onclick=cancel;
   get('yes').onclick=()=>{if(!pending)return;const next=pending.next;pending=null;if(next===mode)start();else changeMode(next);};
   modeButtons.forEach(b=>{b.onclick=()=>{if(b.dataset.mode!==mode)confirmAction(b.dataset.mode);};});
-  get('playlist').addEventListener('click',pause);
-  get('radio-link').addEventListener('click',pause);
-  window.addEventListener('blur',pause);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+  const pauseInBackground=()=>pause(true);
+  get('playlist').addEventListener('click',pauseInBackground);
+  get('radio-link').addEventListener('click',pauseInBackground);
+  window.addEventListener('blur',pauseInBackground);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseInBackground();});
   function theme(value){const chosen=value==='light'?'light':'dark';document.documentElement.dataset.theme=chosen;get('theme').value=chosen;}
   theme(document.documentElement.dataset.theme);
   get('theme').onchange=e=>{theme(e.target.value);try{localStorage.setItem('mini-arcade-theme',e.target.value);}catch{}};
