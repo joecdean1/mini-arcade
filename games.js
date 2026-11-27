@@ -13,7 +13,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Touch",
     "createdBy": "Antigravity",
     "path": "games/toon-pinball/index.html",
-    "version": "7f632a9e6c7a",
+    "version": "bbcdfed1a475",
     "addedAt": "2026-11-26"
   },
   {
@@ -26,7 +26,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/playhouse-pinball/index.html",
-    "version": "a56f01e5e704",
+    "version": "cb67548f05ff",
     "addedAt": "2026-11-26"
   },
   {
@@ -39,7 +39,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/manta-run/index.html",
-    "version": "447ddd7cd61f",
+    "version": "f270d86ab1ea",
     "addedAt": "2026-11-26"
   },
   {
@@ -52,7 +52,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Mouse / Touch",
     "createdBy": "Claude",
     "path": "games/kresson-golf/index.html",
-    "version": "6bd52570abb2",
+    "version": "69e8e7892045",
     "addedAt": "2026-11-26"
   },
   {
@@ -65,7 +65,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/channel-flip-pinball/index.html",
-    "version": "1c8d20ba8f04",
+    "version": "2aa761eaecc1",
     "addedAt": "2026-11-26"
   },
   {
@@ -78,7 +78,7 @@ window.ARCADE_GAMES = [
     "controls": "Mouse + Web Audio",
     "createdBy": "Antigravity",
     "path": "games/bounce-synth/index.html",
-    "version": "7912f1c19385",
+    "version": "dd4576793adb",
     "addedAt": "2026-11-26"
   },
   {
@@ -91,7 +91,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/blockwave-arcade/index.html",
-    "version": "ad2d0c1041d4",
+    "version": "3848a263605e",
     "addedAt": "2026-11-26"
   }
 ];

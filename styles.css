@@ -1018,6 +1018,7 @@ button, select, input {
   touch-action: manipulation;
 }
 .arcade-size-button::before { content: '⛶'; margin-right: .35em; }
+.instructions-panel > .arcade-controls-button { display: none; }
 .arcade-size-button[aria-pressed="true"]::before { content: '↙'; }
 html.arcade-maximized, .arcade-maximized body { overflow: hidden; }
 .arcade-maximized .topbar, .arcade-maximized .sb-reminder { display: none; }
@@ -1034,9 +1035,9 @@ html.arcade-maximized, .arcade-maximized body { overflow: hidden; }
   align-items: stretch;
   gap: 8px;
 }
-.arcade-maximized .instructions-panel { min-height: 0; overflow-y: auto; }
+.arcade-maximized .instructions-panel { grid-area: 1 / 1; min-height: 0; overflow-y: auto; }
 .arcade-maximized .arcade-size-button { position: sticky; top: 0; z-index: 1; background: var(--bg-elevated); color: var(--fg); }
-.arcade-maximized .board-column { min-height: 0; overflow: auto; }
+.arcade-maximized .board-column { grid-area: 1 / 2; min-height: 0; overflow: auto; }
 .arcade-maximized .board-column > * { flex-shrink: 0; }
 .arcade-maximized .board-column > .stage-wrap { flex: 1 1 0; min-height: 0; height: auto; }
 .arcade-maximized .ocean-frame { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -1049,8 +1050,22 @@ html.arcade-maximized, .arcade-maximized body { overflow: hidden; }
 .arcade-maximized[data-arcade-game="blockwave-arcade"] .stage-body { flex: 1; container-type: size; min-height: 0; width: 100%; padding: 0; }
 .arcade-maximized[data-arcade-game="blockwave-arcade"] .machine { width: min(62cqw, calc((100cqh - 50px) * .5 + 28px)); min-width: 0; }
 
-@media (max-width: 680px) {
-  html:not(.arcade-maximized) .arcade-size-button { display: none; }
-  .arcade-maximized .arcade-layout { grid-template-columns: min(31vw, 150px) minmax(0, 1fr); }
-  .arcade-maximized .cabinet .well { width: min(100cqw, calc((100cqh - 60px) * 480 / 740)); }
+@media (max-width: 860px) {
+  .arcade-maximized .arcade-layout { grid-template-columns: 54px minmax(0, 1fr); padding: 3px; gap: 4px; }
+  .arcade-maximized.arcade-controls-open .arcade-layout { grid-template-columns: min(37vw, 180px) minmax(0, 1fr); }
+  .arcade-maximized .instructions-panel { padding: 4px; gap: 6px; }
+  .arcade-maximized .instructions-panel > .arcade-controls-button { display: block; }
+  .arcade-maximized .arcade-size-button, .arcade-maximized .arcade-controls-button {
+    display: block; padding: 6px 2px; white-space: normal; font-size: 11px; line-height: 1.15;
+  }
+  .arcade-maximized .arcade-size-button::before { display: block; margin: 0; }
+  .arcade-maximized:not(.arcade-controls-open) .instructions-panel > :not(.arcade-size-button):not(.arcade-controls-button) { display: none; }
+  .arcade-maximized .instructions-panel .controls-row .group { flex-wrap: wrap; }
+}
+@media (max-width: 620px) {
+  .arcade-maximized .board-column > .cabinet { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); justify-items: center; }
+  .arcade-maximized .cabinet .well { grid-row: 2; width: min(100cqw, calc((100cqh - 68px) * 480 / 740)); }
+  .arcade-maximized .cabinet .backbox { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; }
+  .arcade-maximized .cabinet .backbox .meters { display: none !important; }
+  .arcade-maximized .cabinet .goals { padding: 2px; }
 }

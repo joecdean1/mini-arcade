@@ -583,12 +583,38 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn arcade-size-button';
+    const controls = document.createElement('button');
+    controls.type = 'button';
+    controls.className = 'btn arcade-controls-button';
+    function showControls(open) {
+      root.classList.toggle('arcade-controls-open', open);
+      controls.textContent = open ? 'Hide controls' : 'Show controls';
+      controls.setAttribute('aria-expanded', String(open));
+    }
+    controls.addEventListener('click', () => showControls(!root.classList.contains('arcade-controls-open')));
     let expanded = false;
     let ownedFullscreen = false;
     let scrollBefore = 0;
+    const compact = window.matchMedia('(max-width: 860px)');
+    const toolbars = Array.from(document.querySelectorAll('.board-column > .controls-row'), bar => ({
+      bar, place: document.createComment('game toolbar')
+    }));
+    function arrangeToolbars() {
+      for (const {bar, place} of toolbars) {
+        if (expanded && compact.matches && bar.parentElement !== panel) {
+          bar.before(place);
+          panel.append(bar);
+        } else if ((!expanded || !compact.matches) && place.parentNode) {
+          place.replaceWith(bar);
+        }
+      }
+    }
+    compact.addEventListener('change', arrangeToolbars);
 
     function setExpanded(next) {
       expanded = next;
+      arrangeToolbars();
+      showControls(false);
       root.classList.toggle('arcade-maximized', next);
       button.textContent = next ? 'Restore size' : 'Maximize game';
       button.setAttribute('aria-label', button.textContent);
@@ -630,7 +656,7 @@
       restore();
     }, true);
     setExpanded(false);
-    panel.prepend(button);
+    panel.prepend(button, controls);
   }
 
   function mountTopbarControls({ container, gameId = null, gameTitle = null, icon = '🎮' } = {}) {
