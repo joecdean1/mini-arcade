@@ -13,6 +13,20 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Touch",
     "createdBy": "Antigravity",
     "path": "games/toon-pinball/index.html",
+    "version": "7f632a9e6c7a",
+    "addedAt": "2026-11-26"
+  },
+  {
+    "id": "playhouse-pinball",
+    "title": "Pee-wee’s Playhouse Pinball",
+    "tagline": "Spell Conky’s secret word to start Chairry’s multiball party. Sweep all three bumpers for the big bonus.",
+    "category": "Arcade",
+    "icon": "🎀",
+    "gradient": "linear-gradient(135deg, #358985 0%, #d84b65 61%, #f3c762 100%)",
+    "controls": "Keyboard or touch",
+    "createdBy": "Codex",
+    "path": "games/playhouse-pinball/index.html",
+    "version": "a56f01e5e704",
     "addedAt": "2026-11-26"
   },
   {
@@ -25,6 +39,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/manta-run/index.html",
+    "version": "447ddd7cd61f",
     "addedAt": "2026-11-26"
   },
   {
@@ -37,6 +52,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Mouse / Touch",
     "createdBy": "Claude",
     "path": "games/kresson-golf/index.html",
+    "version": "6bd52570abb2",
     "addedAt": "2026-11-26"
   },
   {
@@ -49,6 +65,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/channel-flip-pinball/index.html",
+    "version": "1c8d20ba8f04",
     "addedAt": "2026-11-26"
   },
   {
@@ -61,6 +78,7 @@ window.ARCADE_GAMES = [
     "controls": "Mouse + Web Audio",
     "createdBy": "Antigravity",
     "path": "games/bounce-synth/index.html",
+    "version": "7912f1c19385",
     "addedAt": "2026-11-26"
   },
   {
@@ -73,6 +91,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/blockwave-arcade/index.html",
+    "version": "ad2d0c1041d4",
     "addedAt": "2026-11-26"
   }
 ];

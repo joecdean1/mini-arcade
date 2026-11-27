@@ -574,8 +574,68 @@
     }
   }
 
+  function mountSizeButton(gameId) {
+    const panel = document.querySelector('.arcade-layout .instructions-panel');
+    if (!panel || panel.querySelector('.arcade-size-button')) return;
+
+    const root = document.documentElement;
+    root.dataset.arcadeGame = gameId;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn arcade-size-button';
+    let expanded = false;
+    let ownedFullscreen = false;
+    let scrollBefore = 0;
+
+    function setExpanded(next) {
+      expanded = next;
+      root.classList.toggle('arcade-maximized', next);
+      button.textContent = next ? 'Restore size' : 'Maximize game';
+      button.setAttribute('aria-label', button.textContent);
+      button.setAttribute('aria-pressed', String(next));
+    }
+
+    function restore() {
+      setExpanded(false);
+      if (document.fullscreenElement === root) document.exitFullscreen().catch(() => {});
+      window.scrollTo(0, scrollBefore);
+    }
+
+    button.addEventListener('click', event => {
+      if (expanded) {
+        restore();
+        return;
+      }
+      scrollBefore = window.scrollY;
+      setExpanded(true);
+      if (document.fullscreenEnabled && !document.fullscreenElement) {
+        root.requestFullscreen().catch(() => {}); // The expanded page also works inside an embedded browser.
+      }
+      if (event.detail) {
+        const board = document.querySelector('.board-column canvas');
+        if (board) {
+          if (!board.hasAttribute('tabindex')) board.tabIndex = -1;
+          board.focus({preventScroll: true});
+        }
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      if (ownedFullscreen && !document.fullscreenElement && expanded) restore();
+      ownedFullscreen = expanded && document.fullscreenElement === root;
+    });
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !expanded || document.querySelector('.sb-backdrop:not([hidden])')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      restore();
+    }, true);
+    setExpanded(false);
+    panel.prepend(button);
+  }
+
   function mountTopbarControls({ container, gameId = null, gameTitle = null, icon = '🎮' } = {}) {
     if (gameId) {
+      mountSizeButton(gameId);
       defaultContextGame = { id: gameId, title: gameTitle || gameId, icon };
     }
     const target = container || document.querySelector('.topbar');

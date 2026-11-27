@@ -97,7 +97,14 @@
       });
       updateThemeBtn();
 
-      // Build your game loop here!
+      const stage = document.getElementById('stage');
+      // Keep drawing coordinates in CSS pixels when the player maximizes or restores the game.
+      new ResizeObserver(() => {
+        const scale = window.devicePixelRatio || 1;
+        stage.width = Math.round(stage.clientWidth * scale);
+        stage.height = Math.round(stage.clientHeight * scale);
+        stage.getContext('2d').setTransform(scale, 0, 0, scale, 0, 0);
+      }).observe(stage);
     })();
   </script>
 </body>

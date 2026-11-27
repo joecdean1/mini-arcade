@@ -1,0 +1,11 @@
+{
+  "id": "playhouse-pinball",
+  "title": "Pee-wee’s Playhouse Pinball",
+  "tagline": "Spell Conky’s secret word to start Chairry’s multiball party. Sweep all three bumpers for the big bonus.",
+  "category": "Arcade",
+  "icon": "🎀",
+  "gradient": "linear-gradient(135deg, #358985 0%, #d84b65 61%, #f3c762 100%)",
+  "controls": "Keyboard or touch",
+  "createdBy": "Codex",
+  "addedAt": "2026-11-26"
+}

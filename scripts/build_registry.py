@@ -14,6 +14,22 @@ HOME_PAGE = ROOT / "index.html"
 REQUIRED_FIELDS = ("id", "title", "tagline", "category", "icon")
 
 
+def revision(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()[:12]
+
+
+def version_shared_assets(page: Path, versions: dict[str, str]) -> str:
+    original = page.read_text(encoding="utf-8")
+    updated = re.sub(
+        r"""(<(?:script|link)\b[^>]*?\s(?:src|href)=["']\.\./\.\./)(styles\.css|scoreboard\.js)(?:\?v=[a-z0-9]+)?(["'])""",
+        lambda tag: f"{tag[1]}{tag[2]}?v={versions[tag[2]]}{tag[3]}",
+        original,
+    )
+    if updated != original:
+        page.write_text(updated, encoding="utf-8")
+    return revision(updated.encode("utf-8"))
+
+
 def main() -> int:
     if not GAMES_DIR.is_dir():
         print(f"Error: missing {GAMES_DIR}", file=sys.stderr)
@@ -21,6 +37,7 @@ def main() -> int:
 
     entries = []
     seen_ids = set()
+    shared_versions = {name: revision((ROOT / name).read_bytes()) for name in ("styles.css", "scoreboard.js")}
 
     for game_dir in sorted(GAMES_DIR.iterdir()):
         if not game_dir.is_dir() or game_dir.name.startswith("_"):
@@ -63,6 +80,7 @@ def main() -> int:
             "controls": str(data.get("controls") or "Interactive"),
             "createdBy": str(data.get("createdBy") or "AI"),
             "path": f"games/{game_dir.name}/index.html",
+            "version": version_shared_assets(index_path, shared_versions),
             "addedAt": str(data.get("addedAt") or ""),
         })
 
@@ -76,7 +94,7 @@ def main() -> int:
     )
     body = f"window.ARCADE_GAMES = {json.dumps(entries, indent=2, ensure_ascii=False)};\n"
     registry = header + body
-    digest = hashlib.sha256(registry.encode("utf-8")).hexdigest()[:12]
+    digest = revision(registry.encode("utf-8"))
     homepage = HOME_PAGE.read_text(encoding="utf-8")
     updated_home, count = re.subn(
         r'(<script src="games\.js)(?:\?v=[a-z0-9]+)?("></script>)',
