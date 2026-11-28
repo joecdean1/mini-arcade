@@ -40,7 +40,7 @@ body{background:var(--shell);color:var(--txt);font-family:system-ui,sans-serif}.
 <div class="ledger"><div><span>Score</span><strong id="score">0</strong></div><div><span>Ball</span><strong id="ball">1 / 3</strong></div></div>
 <div class="royal"><h2>Battle for the Kingdom</h2><ol id="shields"></ol></div>
 </div></div></section></main>
-<script src="../../games.js"></script><script src="../../scoreboard.js?v=ce4998eb707f"></script>
+<script src="../../games.js"></script><script src="../../scoreboard.js?v=66414ed544c1"></script>
 <script>const QUESTS=['Joust','Peasants','Damsel','Catapult','Trolls'];
 const SHOTS=['orbitL','peasants','lock','castle','merlin','damsel','orbitR','catapult'];
 const FEATURE_SHOTS=['orbitL','peasants','damsel','catapult'];
@@ -48,13 +48,14 @@ const JACKPOT_SHOTS=['catapult','peasants','damsel','orbitL','orbitR','lock'];
 const opponents=['Sir Howard Hurtz','Francois de Grimm','Earl of Ego','Duke of Bourbon','Sir Psycho'];
 class Kingdom {
   constructor(){
-    this.score=0;this.castles=0;this.bridge=0;this.gate=0;this.locks=0;this.raids=0;
+    this.score=0;this.castles=0;this.totalCastles=0;this.bridge=0;this.gate=0;this.locks=0;this.raids=0;
     this.lords=opponents.slice();for(let i=this.lords.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[this.lords[i],this.lords[j]]=[this.lords[j],this.lords[i]];}this.lords.push('King of Payne');
     this.hits=[0,0,0,0];this.wins=[0,0,0,0,0];this.mad=[false,false,false,false,false];this.used=[false,false,false,false,false];
     this.trollHits=0;this.trollReady=false;this.trollTime=0;this.trollHP=[0,0];this.trollKills=0;this.bombs=0;
     this.hurry=0;this.hurryValue=0;this.extraLit=false;this.extra=0;this.collectedHurries=0;this.litStars=[false,false,false];
-    this.mode='';this.modeTime=0;this.required=new Set();this.jackpots=0;this.superLit=false;this.playedMad=false;this.royalDone=false;this.kingWon=false;
+    this.mode='';this.modeTime=0;this.required=new Set();this.jackpots=0;this.superLit=false;this.playedMad=false;this.royalDone=false;this.royalPlays=0;this.kingWon=false;
     this.raidValue=750000;this.raidSweep=new Set();this.activeMad=[];this.battleHits=0;this.battleStage=0;this.ballSave=0;
+    this.battleWins=0;this.trollBaseline=0;this.victoryValue=0;this.comboTime=0;
     this.superJets=0;this.jetLevel=1;this.jetRemain=50;this.magicLit=true;this.skillLane=0;this.skillWins=0;this.royalHits={};
     this.children=[0,0,0];this.archerCooldown=0;this.payloadValues=[10000,25000,100000,250000,500000];
     this.fire=[false,false,false,false];this.fireSets=0;this.roll=[false,false];this.bonus=1;this.jets=0;this.skill='';this.skillTime=0;
@@ -62,9 +63,9 @@ class Kingdom {
   }
   get lord(){return this.lords[Math.min(5,this.castles)];}
   get bridgeDown(){return this.castles>=6||this.bridge>=this.castles+1;}
-  get gateOpen(){return this.mode==='Battle for the Kingdom'?this.battleStage===3:this.bridgeDown&&this.gate>=Math.min(8,this.castles+2);}
-  get blue(){return [this.trollKills>=10,this.wins[2]>=3,this.wins[1]>=3,this.wins[3]>=3,this.wins[0]>=3,this.castles>=6];}
-  get royalLit(){return !this.royalDone && this.playedMad && this.used.every(Boolean);}
+  get gateOpen(){return this.mode==='Battle for the Kingdom'?this.battleStage===3:(!this.mode&&this.blue.every(Boolean))||(this.bridgeDown&&this.gate>=Math.min(8,this.castles+2));}
+  get blue(){return [this.trollKills-this.trollBaseline>=10,this.wins[2]>=3,this.wins[1]>=3,this.wins[3]>=3,this.wins[0]>=3,this.castles>=6];}
+  get royalLit(){return this.playedMad && this.used.every(Boolean);}
   say(kind,title,detail='',life=2.15){this.record={kind,title,detail,time:life,life};}
   award(points){this.score+=Math.round(points);}
   tick(dt){
@@ -77,14 +78,25 @@ class Kingdom {
       if(this.children[lane]>=5.2){this.videoTime=0;this.say('shot','A CHILD WAS TAKEN',this.birds+' BUZZARDS');}
     }
     if(this.hurry>0)this.hurry=Math.max(0,this.hurry-dt);
+    this.comboTime=Math.max(0,this.comboTime-dt);
     if(this.trollTime>0){this.trollTime=Math.max(0,this.trollTime-dt);if(!this.trollTime)this.trollHP.fill(0);}
     if(this.modeTime>0){this.modeTime=Math.max(0,this.modeTime-dt);if(!this.modeTime)this.endMode();}
     for(const shot of Object.keys(this.flash))this.flash[shot]=Math.max(0,this.flash[shot]-dt);
   }
-  endMode(){this.mode='';this.modeTime=0;this.required.clear();this.raidSweep.clear();this.superLit=false;this.battleStage=0;this.activeMad=[];this.trollHP.fill(0);this.trollTime=0;}
-  drain(){
+  endMode(){
+    if(this.mode==='Royal Madness'||this.mode==='Battle for the Kingdom'){
+      this.playedMad=false;this.mad.fill(false);this.used.fill(false);this.hits.fill(0);
+    }
+    if(this.mode==='Battle for the Kingdom'){
+      this.wins.fill(0);this.trollBaseline=this.trollKills;this.castles=0;this.bridge=0;this.gate=0;
+      this.hurry=0;this.trollReady=false;this.trollHits=0;
+    }
+    this.mode='';this.modeTime=0;this.required.clear();this.raidSweep.clear();this.superLit=false;this.battleStage=0;this.activeMad=[];this.trollHP.fill(0);this.trollTime=0;}
+  drain(tilted=false){
     this.endMode();this.trollTime=0;this.trollHP.fill(0);this.hurry=0;this.skill='';this.videoTime=0;this.catSelect=0;
-    this.award(this.bonus*(this.jets*1000+10000));this.bonus=1;this.jets=0;this.superJets=0;this.litStars.fill(false);
+    this.victoryValue=0;this.comboTime=0;
+    if(!tilted)this.award(this.bonus*(this.jets*1000+10000));
+    this.bonus=1;this.jets=0;this.superJets=0;this.litStars.fill(false);
   }
   launch(superShot){this.skill=superShot?'super':'top';this.skillLane=Math.floor(Math.random()*2);this.skillTime=10;this.say('launch',superShot?'SUPER SKILL SHOT':'SKILL SHOT',superShot?'FLASHING ARROW':'TOP ROLLOVER');}
   flip(side){
@@ -105,18 +117,25 @@ class Kingdom {
   royalShot(key){
     if(key==='lock')key=Object.keys(this.royalHits).find(k=>this.royalHits[k]>0);
     if(!this.royalHits[key])return;
-    this.royalHits[key]--;this.modeTime=20;this.jackpot(this.royalHits[key]?200000:1500000,'ROYAL JACKPOT');
+    this.royalHits[key]--;this.modeTime=20;this.jackpot(this.royalHits[key]?200000:1500000+250000*(this.royalPlays-1),'ROYAL JACKPOT');
+    if(this.royalHits[key]===1&&FEATURE_SHOTS.includes(key))this.wins[FEATURE_SHOTS.indexOf(key)]++;
     if(!this.royalHits[key])this.required.delete(key);
     if(key==='troll0'||key==='troll1'){this.trollHP[Number(key.slice(-1))]=0;this.trollKills++;}
     if(!this.required.size){this.extra++;this.royalDone=true;this.say('royal','ROYAL MADNESS','EXTRA BALL');this.endMode();}
   }
   battleShot(id){
+    if(!this.required.has(id))return;
+    if(this.modeTime>0)this.modeTime=10;
     if(this.battleStage===1){
       if(!this.required.delete(id))return;
       this.jackpot(2500000,'BATTLE JACKPOT');
       if(!this.required.size){this.battleStage=2;this.required.add('castle');this.trollHP=[1,1];this.say('battle','ATTACK THE GATE','TROLLS GUARD THE KING');}
     }else if(id==='castle'&&this.battleStage===2){this.battleHits++;this.jackpot(5000000,'BATTLE JACKPOT');if(this.battleHits===7){this.battleStage=3;this.say('gate','THE GATE IS OPEN','ENTER THE CASTLE');}}
-    else if(id==='castle'&&this.battleStage===3){this.kingWon=true;this.award(50000000);this.shake=2.2;this.say('battle','KINGDOM RESTORED','50,000,000',5);this.endMode();}
+    else if(id==='castle'&&this.battleStage===3){
+      const points=50000000*++this.battleWins;
+      this.kingWon=true;this.award(points);this.shake=2.2;this.victoryValue=500000;this.comboTime=0;
+      this.say('crown','KINGDOM RESTORED',points.toLocaleString('en-US'),4);this.endMode();
+    }
   }
   feature(i){
     this.wins[i]++;const again=this.mad[i]||this.used[i]||this.playedMad;
@@ -152,7 +171,7 @@ class Kingdom {
       if(--this.superJets===0){this.award(this.jetLevel*1000000);this.jetLevel++;this.jetRemain=25+25*this.jetLevel;}}
       else{this.award(1500);if(--this.jetRemain<=0){this.jetRemain=50+25*this.jetLevel;this.award(this.jetLevel*1000000);this.superJets=40;this.say('multi','SUPER JETS',this.jetLevel+' MILLION');}
       else if(this.record.time<.35)this.say('jets',this.jetRemain+' JET HITS','FOR '+(this.jetLevel*1000000).toLocaleString('en-US'),.85);}return;}
-    if(id==='stand'){this.trollHits++;this.award(25000);if(this.trollHits%8===0){if(this.trollReady||this.trollTime)this.bombs++;else this.trollReady=true;this.say('troll','TROLLS LIT','SHOOT MERLIN');}return;}
+    if(id==='stand'){if(this.mode==='Battle for the Kingdom')return;this.trollHits++;this.award(25000);if(this.trollHits%8===0){if(this.trollReady||this.trollTime)this.bombs++;else this.trollReady=true;this.say('troll','TROLLS LIT','SHOOT MERLIN');}return;}
     if(id==='star'){this.litStars[i]=true;if(this.litStars.every(Boolean))this.magicLit=true;this.award(15000);return;}
     if(id==='troll'){this.troll(i);return;}
     if(!SHOTS.includes(id))return;
@@ -160,17 +179,17 @@ class Kingdom {
     if(this.mode==='Royal Madness'){this.royalShot(id==='orbitR'?'orbitL':id);return;}
     if(this.mode==='Battle for the Kingdom'){this.battleShot(id);return;}
     if(id==='castle'){
-      if(!this.mode&&this.blue.every(Boolean)&&!this.kingWon){this.mode='Battle for the Kingdom';this.spawn=4;this.ballSave=15;this.battleHits=0;this.battleStage=1;this.required=new Set(JACKPOT_SHOTS);this.say('battle','BATTLE FOR','THE KINGDOM',3);return;}
+      if(!this.mode&&this.blue.every(Boolean)){this.mode='Battle for the Kingdom';this.spawn=4;this.ballSave=15;this.battleHits=0;this.battleStage=1;this.required=new Set(JACKPOT_SHOTS);this.say('battle','BATTLE FOR','THE KINGDOM',3);return;}
       if(this.hurry){this.award(Math.max(250000,this.hurryValue*this.hurry/12));this.hurry=0;if(++this.collectedHurries===10)this.extraLit=true;}
       if(this.castles>=6){if(this.gateOpen){this.gate=0;this.shake=2.2;this.jackpot(7500000,'CASTLE BONUS');}else{this.gate++;this.award(750000);}return;}
       if(!this.bridgeDown){this.bridge++;this.award(50000*(this.castles+1));this.say('bridge',this.bridgeDown?'DRAWBRIDGE DOWN':'DRAWBRIDGE HIT',this.lord);}
-      else if(!this.gateOpen){this.gate++;this.award(this.castles===5?2000000:200000*(this.castles+1));this.say('gate',this.gateOpen?'GATE OPEN':'CASTLE GATE',this.gateOpen?'ENTER THE CASTLE':(this.castles+2-this.gate)+' HITS LEFT');}
-      else{this.castles++;const points=this.castles===6?20000000:this.castles*2000000;this.award(points);this.shake=2.2;this.bridge=this.gate=0;if(this.castles===2)this.extraLit=true;this.say('collapse','CASTLE DESTROYED',points.toLocaleString('en-US'),3.4);}
+      else if(!this.gateOpen){this.gate++;this.award(Math.min(1000000,200000*(this.castles+1)));this.say('gate',this.gateOpen?'GATE OPEN':'CASTLE GATE',this.gateOpen?'ENTER THE CASTLE':(this.castles+2-this.gate)+' HITS LEFT');}
+      else{this.castles++;this.totalCastles++;const points=this.castles===6?20000000:this.castles*2000000;this.award(points);this.shake=2.2;this.bridge=this.gate=0;if(this.totalCastles===2)this.extraLit=true;this.say('collapse','CASTLE DESTROYED',points.toLocaleString('en-US'),3.4);}
       return;
     }
     if(id==='merlin'){
       if(this.extraLit){this.extra++;this.extraLit=false;this.say('royal','EXTRA BALL','SHOOT AGAIN');}
-      if(!this.mode&&this.royalLit){this.mode='Royal Madness';this.modeTime=20;this.ballSave=6;this.royalHits={orbitL:2,peasants:2,damsel:2,catapult:2,troll0:1,troll1:1};this.required=new Set(Object.keys(this.royalHits));this.trollHP=[1,1];this.say('royal','ROYAL MADNESS','HIT THE LIT SHOTS');}
+      if(!this.mode&&this.royalLit){this.mode='Royal Madness';this.royalPlays++;this.modeTime=20;this.ballSave=6;this.royalHits={orbitL:2,peasants:2,damsel:2,catapult:2,troll0:1,troll1:1};this.required=new Set(Object.keys(this.royalHits));this.trollHP=[1,1];this.say('royal','ROYAL MADNESS','HIT THE LIT SHOTS');}
       else if(!this.mode&&this.mad.some(Boolean)){this.mode='Multiball Madness';this.playedMad=true;this.activeMad=this.mad.slice();this.spawn=this.madnessBalls();this.ballSave=7;if(this.activeMad[4])this.trollHP=[1,0];this.mad.forEach((v,i)=>{if(v)this.used[i]=true;});this.mad.fill(false);this.jackpots=0;this.say('multi','MULTIBALL','MADNESS',3);}
       else if(this.magicLit||this.fireSets>=8){this.magicLit=false;this.litStars.fill(false);if(this.fireSets>=8){this.videoTime=.01;this.birds=0;this.children.fill(0);this.fireSets=0;this.say('archer','SAVE THE CHILDREN','',12);}else{const prize=Math.floor(Math.random()*4);if(prize===0)this.bombs+=3;if(prize===1)this.bonus+=5;if(prize===2)this.trollReady=true;if(prize===3)this.award(500000);this.say('magic','MERLIN’S MAGIC',['3 TROLL BOMBS','BONUS +5X','TROLLS!','500,000'][prize]);}}
       else if(!this.trollReady){this.award(25000);}
@@ -178,6 +197,10 @@ class Kingdom {
       return;
     }
     const feature=id.startsWith('orbit')?0:id==='peasants'?1:id==='damsel'?2:3;
+    // Victory Laps layer on the next set of qualifications for the rest of this ball.
+    const lap=this.victoryValue&&JACKPOT_SHOTS.includes(id)?this.victoryValue*(this.comboTime?2:1):0;
+    const combo=this.comboTime>0;
+    if(lap){this.award(lap);if(combo)this.victoryValue+=20000;this.comboTime=10;}
     if(this.mode==='Castle Multiball'){
       if(this.raidSweep.size){
         if(this.raidSweep.delete(id)){this.jackpot(2*this.raidValue,'SUPER JACKPOT');if(!this.raidSweep.size){this.raidValue+=250000;this.jackpots=0;}}}
@@ -194,9 +217,9 @@ class Kingdom {
     if(id==='lock'){
       this.locks++;this.award(100000);
       if(this.locks>=(this.raids?6:3)){this.locks=0;this.raids++;this.jackpots=0;this.mode='Castle Multiball';this.spawn=3;this.ballSave=7;this.say('multi','CASTLE MULTIBALL','SHOOT THE RAMPS',3);}
-      else this.say('lock','CASTLE LOCK',String(this.locks)+' / '+(this.raids?6:3));return;
-    }
-    this.advance(feature);
+      else this.say('lock','CASTLE LOCK',String(this.locks)+' / '+(this.raids?6:3));
+    }else this.advance(feature);
+    if(lap&&!this.mode)this.say('lap',combo?'ULTRA COMBO':'VICTORY LAP',lap.toLocaleString('en-US'));
   }
 }
 </script><script>const PinTable=(()=>{
@@ -260,21 +283,22 @@ class Kingdom {
     start(){
       this.rule=new Kingdom();this.flips=[bat(0),bat(1)];this.balls=[this.serve()];this.number=1;this.over=false;this.clock=0;this.events=[];
       this.tilt=0;this.heat=0;this.wait=0;this.rattle=0;this.save=0;this.saveUsed=false;this.slingLight=[0,0];this.popLight=[0,0,0];this.noiseWait=0;
-      this.bridgePose=0;this.gatePose=0;this.trollPose=[0,0];this.tiltedBall=false;this.multiSave=0;
+      this.bridgePose=0;this.gatePose=0;this.trollPose=[0,0];this.tiltedBall=false;this.multiSave=0;this.victoryUntil=0;
     }
     serve(){return {x:445,y:841,vx:0,vy:0,spin:0,angle:0,shooter:true,flags:0,rest:0,path:null};}
     get ready(){return this.balls.some(b=>b.shooter)&&!this.over;}
+    get coilsOff(){return Boolean(this.tilt||this.victoryUntil);}
     emit(kind,force=.5,i=0){this.events.push({kind,force,i});}
-    flip(i,down){if(this.over)return;const f=this.flips[i];if(f.held===down)return;f.held=down;if(!this.tilt){if(down)this.rule.flip(i);this.emit(down?'flip':'return');}}
+    flip(i,down){if(this.over||(down&&this.coilsOff))return;const f=this.flips[i];if(f.held===down)return;f.held=down;if(!this.coilsOff){if(down)this.rule.flip(i);this.emit(down?'flip':'return');}}
     launch(){
       if(this.over)this.start();
       const b=this.balls.find(b=>b.shooter);
-      if(!b){if(!this.tilt)this.rule.button();return false;}
+      if(!b){if(!this.coilsOff)this.rule.button();return false;}
       const superShot=this.flips[0].held;b.shooter=false;this.rule.launch(superShot);
       this.travel(b,superShot?'superLaunch':'launch',1140);if(!this.saveUsed)this.save=6;this.emit('launch');return true;
     }
     nudge(){
-      if(this.ready||this.over||this.wait||this.tilt)return;
+      if(this.ready||this.over||this.wait||this.coilsOff)return;
       this.wait=.38;this.heat+=1;this.rattle=1;if(this.heat>2.55){this.tilt=Infinity;this.tiltedBall=true;this.flips.forEach(f=>f.held=false);this.rule.say('tilt','TILT','FLIPPERS OFF',3);return;}
       for(const b of this.balls)if(!b.path){b.vx+=b.x<220?106:-106;b.vy-=105;}
       this.emit('nudge');if(this.heat>1.55)this.rule.say('tilt','DANGER','EASY ON THE CABINET',1);
@@ -291,7 +315,7 @@ class Kingdom {
       const oldY=b.y;p.pos+=dt*p.speed;const seg=p.segments.find(s=>p.pos<s.end)||p.segments.at(-1);
       const f=clamp(1-(seg.end-p.pos)/seg.d,0,1);b.x=seg.a[0]+(seg.b[0]-seg.a[0])*f;b.y=seg.a[1]+(seg.b[1]-seg.a[1])*f;
       b.angle+=dt*14;
-      if(['launch','tower','jetFeed'].includes(p.id)&&oldY<82&&b.y>=82&&b.x>312&&b.x<393&&!this.tilt)this.rule.shot('roll',b.x<354?0:1);
+      if(['launch','tower','jetFeed'].includes(p.id)&&oldY<82&&b.y>=82&&b.x>312&&b.x<393&&!this.coilsOff)this.rule.shot('roll',b.x<354?0:1);
       if(p.pos>=p.total){
         const speed=p.id==='launch'||p.id==='tower'?230:['peasants','damsel','inLeft','inRight','catapult'].includes(p.id)?225:380;
         b.vx=speed*(seg.b[0]-seg.a[0])/seg.d;b.vy=speed*(seg.b[1]-seg.a[1])/seg.d;b.path=null;if(p.id==='launch'||p.id==='superLaunch')b.vx+=(Math.random()-.5)*35;
@@ -302,8 +326,12 @@ class Kingdom {
     shot(b,id){
       const r=this.rule;
       if(id==='lock'&&Math.hypot(b.vx,b.vy)<285){this.travel(b,'moat',335);return;}
-      const open=r.gateOpen,bridge=r.bridgeDown,divert=id==='damsel'&&r.hits[2]===3;
-      if(!this.tilt)r.shot(id);this.emit(id==='catapult'?'cat':id==='castle'?'gate':'switch');
+      const victories=r.battleWins,open=r.gateOpen,bridge=r.bridgeDown,divert=id==='damsel'&&r.hits[2]===3;
+      if(!this.coilsOff)r.shot(id);this.emit(id==='catapult'?'cat':id==='castle'?'gate':'switch');
+      if(r.battleWins>victories){
+        this.victoryUntil=this.clock+4;this.multiSave=this.save=0;
+        this.flips.forEach(f=>f.held=false);b.path=null;b.y=900;return;
+      }
       if(id==='castle'){
         if(open||!bridge){this.travel(b,open?'castle':'moat',open?285:340,open?.6:.07);return;}
         b.vx=(b.x-204)*7-45;b.vy=clamp(Math.abs(b.vy)*.52,180,510);b.y=239;return;
@@ -319,7 +347,7 @@ class Kingdom {
       const slide=(x,goal,s)=>x+clamp(goal-x,-s*dt,s*dt);
       this.bridgePose=slide(this.bridgePose,r.bridgeDown?1:0,1.5);this.gatePose=slide(this.gatePose,r.gateOpen?1:0,2.2);
       for(let i=0;i<2;i++)this.trollPose[i]=slide(this.trollPose[i],r.trollHP[i]?1:0,4.6);
-      for(const f of this.flips){const old=f.angle;f.angle=slide(old,f.held&&!this.tilt?f.up:f.rest,f.held?23:11);f.omega=(f.angle-old)/dt;}
+      for(const f of this.flips){const old=f.angle;f.angle=slide(old,f.held&&!this.coilsOff?f.up:f.rest,f.held?23:11);f.omega=(f.angle-old)/dt;}
       for(const b of this.balls){
         if(b.shooter)continue;if(b.path){this.follow(b,dt);continue;}
         const prevY=b.y;b.vy+=766*dt;b.vx*=Math.exp(-.103*dt);b.vy*=Math.exp(-.074*dt);b.x+=b.vx*dt;b.y+=b.vy*dt;b.angle+=b.spin*dt;b.spin*=Math.exp(-.3*dt);
@@ -327,21 +355,21 @@ class Kingdom {
         if(shot){this.shot(b,shot[0]);continue;}
         for(const [x,y,ex,ey,e,type] of rails){
           const p=nearest(b,x,y,ex,ey),hit=contact(b,p.x,p.y,2.5,e);if(!hit)continue;
-          if(type==='sling'&&hit.speed>40&&!this.tilt){const i=x<220?0:1;if(!this.slingLight[i]){b.vx+=hit.nx*365;b.vy+=hit.ny*365-45;this.slingLight[i]=1;r.award(1100);this.emit('sling');}}
+          if(type==='sling'&&hit.speed>40&&!this.coilsOff){const i=x<220?0:1;if(!this.slingLight[i]){b.vx+=hit.nx*365;b.vy+=hit.ny*365-45;this.slingLight[i]=1;r.award(1100);this.emit('sling');}}
           else if(hit.speed>110&&!this.noiseWait){this.noiseWait=.06;this.emit(type,Math.min(1,hit.speed/740));}
         }
         for(const [x,y] of posts)contact(b,x,y,4,.67);
         for(let i=0;i<2;i++){
-          if(this.trollPose[i]>.46){const h=contact(b,i?267:185,i?365:345,14.7,.58);if(h&&h.speed>38&&!this.tilt){r.shot('troll',i);this.emit('troll');}}
-          const h=contact(b,i?243:173,278,5.5,.62);if(h&&h.speed>40&&!this.tilt){r.shot('stand',i);this.emit('switch');}
+          if(this.trollPose[i]>.46){const h=contact(b,i?267:185,i?365:345,14.7,.58);if(h&&h.speed>38&&!this.coilsOff){r.shot('troll',i);this.emit('troll');}}
+          const h=contact(b,i?243:173,278,5.5,.62);if(h&&h.speed>40&&!this.coilsOff){r.shot('stand',i);this.emit('switch');}
         }
         for(let i=0;i<3;i++){
-          const p=pops[i],hit=contact(b,p.x,p.y,p.r,.6);if(hit&&!this.tilt&&this.popLight[i]<.75){b.vx+=hit.nx*420;b.vy+=hit.ny*420;this.popLight[i]=1;r.shot('jet');this.emit('pop',.7,i);}
-          const h=contact(b,393,[480,507,534][i],6.5,.58);if(h&&!this.tilt){r.shot('star',i);this.emit('switch');}
+          const p=pops[i],hit=contact(b,p.x,p.y,p.r,.6);if(hit&&!this.coilsOff&&this.popLight[i]<.75){b.vx+=hit.nx*420;b.vy+=hit.ny*420;this.popLight[i]=1;r.shot('jet');this.emit('pop',.7,i);}
+          const h=contact(b,393,[480,507,534][i],6.5,.58);if(h&&!this.coilsOff){r.shot('star',i);this.emit('switch');}
         }
         if(b.y>=596&&b.y<716&&b.vy>22){
           const lane=b.x<48?0:b.x<77?1:b.x>396&&b.x<423?3:b.x>367&&b.x<396?2:-1;
-          if(lane>=0){if(!this.tilt)r.shot('fire',lane);this.travel(b,['outLeft','inLeft','inRight','outRight'][lane],350);continue;}
+          if(lane>=0){if(!this.coilsOff)r.shot('fire',lane);this.travel(b,['outLeft','inLeft','inRight','outRight'][lane],350);continue;}
         }
         let caught=false;
         for(const f of this.flips){const q=nearest(b,f.x,f.y,f.x+L*Math.cos(f.angle),f.y+L*Math.sin(f.angle)),dx=q.x-f.x,dy=q.y-f.y;
@@ -367,11 +395,21 @@ class Kingdom {
       for(let a=0;a<this.balls.length;a++)for(let j=a+1;j<this.balls.length;j++){const b=this.balls[a],c=this.balls[j];if(b.path||c.path||b.shooter||c.shooter)continue;
         const dx=c.x-b.x,dy=c.y-b.y,d=Math.hypot(dx,dy);if(d>.01&&d<R*2){const nx=dx/d,ny=dy/d,k=(R*2-d)*.5;b.x-=k*nx;b.y-=k*ny;c.x+=k*nx;c.y+=k*ny;const v=(b.vx-c.vx)*nx+(b.vy-c.vy)*ny;if(v>0){b.vx-=v*.91*nx;b.vy-=v*.91*ny;c.vx+=v*.91*nx;c.vy+=v*.91*ny;}}}
       const before=this.balls.length;this.balls=this.balls.filter(b=>b.y<875);
+      if(this.victoryUntil){
+        if(this.clock>=this.victoryUntil){
+          this.victoryUntil=0;const fresh=this.serve();fresh.shooter=false;this.balls=[fresh];
+          this.travel(fresh,'launch',1000);this.emit('launch');r.say('lap','VICTORY LAPS','SHOOT THE LIT ARROWS');
+        }
+        return;
+      }
       if(this.multiSave>0&&!this.tiltedBall)while(this.balls.length<before){const ball=this.serve();ball.shooter=false;this.balls.push(ball);this.travel(ball,'launch',1060,.28);this.emit('save');}
-      if(before>1&&this.balls.length<=1&&['Castle Multiball','Multiball Madness','Battle for the Kingdom'].includes(r.mode))r.endMode();
+      if(before>1&&this.balls.length===1){
+        if(r.mode==='Battle for the Kingdom')r.modeTime=10;
+        else if(r.mode==='Castle Multiball'||r.mode==='Multiball Madness')r.endMode();
+      }
       if(!this.balls.length){
         if(this.save>0&&!this.tiltedBall&&!this.saveUsed){this.saveUsed=true;r.say('save','BALL SAVED','LAUNCH AGAIN');}
-        else {r.drain();if(r.extra){r.extra--;r.say('save','SHOOT AGAIN','EXTRA BALL');}else if(this.number>=3){this.over=true;r.say('end','GAME OVER',r.score.toLocaleString('en-US'),10);this.emit('end');return;}else{this.number++;r.say('drain','BALL '+this.number,'READY TO LAUNCH');}this.saveUsed=false;}
+        else {r.drain(this.tiltedBall);if(r.extra){r.extra--;r.say('save','SHOOT AGAIN','EXTRA BALL');}else if(this.number>=3){this.over=true;r.say('end','GAME OVER',r.score.toLocaleString('en-US'),10);this.emit('end');return;}else{this.number++;r.say('drain','BALL '+this.number,'READY TO LAUNCH');}this.saveUsed=false;}
         this.heat=this.tilt=0;this.tiltedBall=false;this.save=0;this.balls.push(this.serve());this.emit('drain');
       }
     }
@@ -415,9 +453,10 @@ class Kingdom {
     const arrows=[['catapult',66,482,-.42,3],['orbitL',76,535,-.31,0],['peasants',127,450,-.30,1],['lock',164,320,-.14,-1],['castle',205,286,-.05,-1],['merlin',270,400,.13,-1],['damsel',314,470,.30,2],['orbitR',366,522,.38,0]];
     for(const [id,x,y,theta,quest] of arrows){
       const needed=r.required.has(r.mode==='Royal Madness'&&id==='orbitR'?'orbitL':id)||r.raidSweep.has(id)||(r.mode==='Royal Madness'&&id==='lock');
-      const superShot=r.raidSweep.has(id)||(r.mode==='Multiball Madness'&&(id==='lock'||r.activeMad[quest]));
-      const lit=needed||(r.skill==='super'&&JACKPOT_SHOTS.includes(id))||(r.mode==='Multiball Madness'&&JACKPOT_SHOTS.includes(id))||(r.mode==='Castle Multiball'&&!r.superLit&&!r.raidSweep.size&&(id==='peasants'||id==='damsel'))||(id==='castle'&&(r.gateOpen||r.hurry||r.blue.every(Boolean)))||(id==='lock'&&r.superLit)||(id==='merlin'&&(r.trollReady||r.mad.some(Boolean)||r.extraLit||r.royalLit));
-      this.insert(x,y,'arrow',id==='merlin'?'#b77bff':'#ff6934',lights(id,quest+4,lit?(superShot&&!this.soft?.55+.45*Math.sin(t*23):pulse):.04),theta,'',1.18);
+      const victoryArrow=r.victoryValue>0&&JACKPOT_SHOTS.includes(id);
+      const superShot=r.raidSweep.has(id)||(victoryArrow&&r.comboTime>0)||(r.mode==='Multiball Madness'&&(id==='lock'||r.activeMad[quest]));
+      const lit=needed||victoryArrow||(r.skill==='super'&&JACKPOT_SHOTS.includes(id))||(r.mode==='Multiball Madness'&&JACKPOT_SHOTS.includes(id))||(r.mode==='Castle Multiball'&&!r.superLit&&!r.raidSweep.size&&(id==='peasants'||id==='damsel'))||(id==='castle'&&(r.gateOpen||r.hurry||r.blue.every(Boolean)))||(id==='lock'&&r.superLit)||(id==='merlin'&&(r.trollReady||r.mad.some(Boolean)||r.extraLit||r.royalLit));
+      this.insert(x,y,'arrow',id==='merlin'?'#b77bff':'#ff6934',lights(id,quest+4,lit?(superShot&&!this.soft?.55+.45*Math.sin(t*23):victoryArrow?1:pulse):.04),theta,'',1.18);
     }
     const featureLanes=[[79,558,-.32,'orbitL'],[139,482,-.29,'peasants'],[305,499,.28,'damsel'],[61,500,-.42,'catapult']];
     for(let i=0;i<featureLanes.length;i++){
@@ -517,6 +556,16 @@ class Kingdom {
       if(rec.quest===2){crenel(4,6,13,21);d.fillStyle='#000';d.fillRect(7,12,6,7);d.fillStyle=color;d.fillRect(8,13,3,2);pixelLine(12,17,17,14+wave);
         const x=28+Math.round(Math.sin(frame*5)*3);d.fillRect(x,13,9,3);pixelLine(x+2,13,x-3,7+wave*5);pixelLine(x+6,13,x+8,7+wave*5);pixelLine(x+8,15,x+14,12);}
       label(87,14,rec.title,10,'center',77);label(87,26,rec.detail,8,'center',78);
+    }else if(kind==='crown'){
+      const y=Math.min(15,4+Math.floor(frame*7));
+      for(let i=0;i<3;i++){marcher(4+i*13,20,Math.floor(frame*5+i)%2);}
+      pixelLine(9,y-7,13,y-3);pixelLine(13,y-3,18,y-10);pixelLine(18,y-10,23,y-3);pixelLine(23,y-3,28,y-7);
+      d.fillRect(10,y-2,18,3);for(let j=0;j<11;j++)d.fillRect((j*17+Math.floor(frame*4))%38,(j*9+Math.floor(frame*10))%22,1,1);
+      label(85,15,rec.title,10,'center',80);label(85,27,rec.detail,9,'center',78);
+    }else if(kind==='lap'){
+      const x=4+Math.floor(frame*21)%18;pixelLine(x,26,x+11,4);
+      for(let j=0;j<3;j++)for(let i=0;i<6;i++)if((i+j)%2===0)d.fillRect(x+10+i*2-j,4+j*2,2,2);
+      label(84,14,rec.title,11,'center',82);label(84,26,rec.detail,8,'center',82);
     }else if(kind==='multi'){
       for(let i=0;i<3;i++){const x=4+((i*12+frame*31)%36),y=8+Math.abs(Math.sin(frame*6+i))*14;d.fillRect(x,y,5,4);d.fillRect(x+1,y-1,3,1);d.fillRect(x+1,y+4,3,1);}
       label(85,15,rec.title,10,'center',83);label(85,26,rec.detail,8,'center',83);
@@ -529,7 +578,7 @@ class Kingdom {
       label(83,14,rec.title,10,'center',86);label(82,26,rec.detail,8,'center',87);
     }else if(kind==='troll'){let lift=Math.min(1,frame*4);d.save();d.translate(0,Math.round((1-lift)*9));d.fillRect(6,9,24,15);d.fillRect(3,8,5,6);d.fillRect(28,8,5,6);d.fillRect(10,5,15,6);d.fillStyle='#000';d.fillRect(11,12,3,3);d.fillRect(21,12,3,3);d.fillRect(12,20,11,2);d.restore();d.fillStyle=color;label(82,14,rec.title,11,'center',87);label(82,26,rec.detail,8,'center',87);}
     else if(kind==='cat'){const p=(frame*.85)%1;crenel(102,9,17,18);d.fillRect(8,24,15,3);d.fillRect(15,15,3,10);d.fillRect(21+74*p,19-Math.sin(p*Math.PI)*13,5,3);label(66,30,['COW','DUCK','CAT','SKULL','BOWLING BALL'][r.catItem],7);}
-    else if(kind==='score'||!active){label(64,9,game.over?'GAME OVER':r.mode||'MEDIEVAL MADNESS',8);label(64,27,r.score.toLocaleString('en-US'),18);}
+    else if(kind==='score'||!active){label(64,9,game.over?'GAME OVER':r.mode||'MEDIEVAL MADNESS',8);label(64,27,r.modeTime?Math.ceil(r.modeTime)+' SEC':r.score.toLocaleString('en-US'),18);}
     else {label(64,14,rec.title,13);label(64,27,rec.detail,10);}
     const image=d.getImageData(0,0,128,32).data,c=this.display;c.fillStyle='#170e0d';c.fillRect(0,0,512,128);
     const levels=['#321a13','#874425','#dd6e32','#ffab55','#ffd391'];
@@ -579,7 +628,7 @@ class MechanicalSound{
   }
   cue(kind){
     if(!this.ctx||!this.enabled||this.ctx.state!=='running')return;
-    const motifs={bridge:[196,247,294],gate:[165,196,247],collapse:[392,392,523,587,784],multi:[262,330,392,523,659],royal:[392,494,587,784],battle:[196,196,233,294,392],troll:[147,139,110],magic:[523,659,784,988],cat:[220,330,440],hurry:[440,523],mad:[330,392,494],lock:[196,294],launch:[294,392]};
+    const motifs={crown:[392,494,587,784,659,784,988,1175],lap:[523,659,784],bridge:[196,247,294],gate:[165,196,247],collapse:[392,392,523,587,784],multi:[262,330,392,523,659],royal:[392,494,587,784],battle:[196,196,233,294,392],troll:[147,139,110],magic:[523,659,784,988],cat:[220,330,440],hurry:[440,523],mad:[330,392,494],lock:[196,294],launch:[294,392]};
     const notes=motifs[kind];if(!notes)return;
     notes.forEach((v,i)=>{this.ring(v,.24,.15,i*.09);this.ring(v*2,.13,.042,i*.09);});
     if(kind==='collapse'){for(let i=0;i<4;i++)this.knock(330+Math.random()*550,.32,.42);}
@@ -608,19 +657,19 @@ class MechanicalSound{
   function hands(){held.forEach(s=>s.clear());game.flips.forEach(f=>f.held=false);buttons.forEach(b=>b.classList.remove('on'));}
   function text(id,s){if(el(id).textContent!==s)el(id).textContent=s;}
   function hud(){
-    const r=game.rule,stamp=[r.score,game.number,game.ready,state,r.mode,r.battleStage,r.superLit,r.raidSweep.size,r.battleHits,r.castles,r.bridge,r.gate,r.trollReady,r.trollHP.join(),r.mad.join(),r.royalLit,r.bombs,r.videoTime>0,r.catSelect>0,r.blue.join()].join('|');
+    const r=game.rule,stamp=[r.score,game.number,game.ready,state,r.mode,r.battleStage,r.superLit,r.raidSweep.size,r.battleHits,r.castles,r.bridge,r.gate,r.victoryValue,game.coilsOff,r.trollReady,r.trollHP.join(),r.mad.join(),r.royalLit,r.bombs,r.videoTime>0,r.catSelect>0,r.blue.join()].join('|');
     if(stamp!==lastHud){lastHud=stamp;text('score',r.score.toLocaleString('en-US'));text('ball',game.number+' / 3');
       text('launch',game.over?'Play again':game.ready?'Launch ball':r.videoTime?'Fire':r.catSelect?'Fire catapult':r.bombs&&r.trollHP.some(Boolean)?'Troll bomb ('+r.bombs+')':'Launch ball');
       el('launch').disabled=state==='paused'||(!game.ready&&!game.over&&!r.catSelect&&!r.videoTime&&!(r.bombs&&r.trollHP.some(Boolean)));
-      el('pause').disabled=state==='ready'||state==='over';text('pause',state==='paused'?'Resume':'Pause');el('nudge').disabled=state!=='playing'||game.ready;
-      const objective=r.battleStage>=2?(r.battleStage===3?'Shoot through the gate to defeat the king.':'Hit the gate '+(7-r.battleHits)+' more times. Space spends a troll bomb.'):r.mode==='Royal Madness'||r.battleStage===1?'Shoot the flashing arrows.':r.mode==='Castle Multiball'?(r.raidSweep.size?'Collect the lit super jackpots.':r.superLit?'Shoot the castle lock for the super jackpot.':'Shoot the ramps for jackpots.'):r.mode?'Shoot flashing arrows for jackpots.':r.trollTime?'Hit both raised trolls three times.':r.royalLit||r.trollReady||r.mad.some(Boolean)?'Shoot Merlin’s scoop, just right of the castle.':r.blue.every(Boolean)?'Shoot the main gate to battle the King of Payne.':!r.bridgeDown?'Shoot the wooden drawbridge at the foot of the castle.':!r.gateOpen?'Hit the portcullis '+(r.castles+2-r.gate)+' more time'+(r.castles+2-r.gate===1?'':'s')+'.':'Shoot through the open gate to destroy the castle.';
+      el('pause').disabled=state==='ready'||state==='over';text('pause',state==='paused'?'Resume':'Pause');el('nudge').disabled=state!=='playing'||game.ready||game.coilsOff;
+      const objective=r.battleStage>=2?(r.battleStage===3?'Shoot through the gate to defeat the king.':'Hit the gate '+(7-r.battleHits)+' more times. Space spends a troll bomb.'):r.mode==='Royal Madness'||r.battleStage===1?'Shoot the flashing arrows.':r.mode==='Castle Multiball'?(r.raidSweep.size?'Collect the lit super jackpots.':r.superLit?'Shoot the castle lock for the super jackpot.':'Shoot the ramps for jackpots.'):r.mode?'Shoot flashing arrows for jackpots.':r.trollTime?'Hit both raised trolls three times.':r.victoryValue?'Shoot the lit arrows for Victory Laps. Link two shots for an Ultra Combo.':r.royalLit||r.trollReady||r.mad.some(Boolean)?'Shoot Merlin’s scoop, just right of the castle.':r.blue.every(Boolean)?'Shoot the main gate to battle the King of Payne.':!r.bridgeDown?'Shoot the wooden drawbridge at the foot of the castle.':!r.gateOpen?'Hit the portcullis '+(r.castles+2-r.gate)+' more time'+(r.castles+2-r.gate===1?'':'s')+'.':'Shoot through the open gate to destroy the castle.';
       text('objective',objective);shields.forEach((s,i)=>s.classList.toggle('lit',r.blue[i]));}
     if(r.record!==lastRecord){lastRecord=r.record;text('status',r.record.kind==='score'&&state==='ready'?'Ball one is ready.':r.record.title+(r.record.detail?' · '+r.record.detail:''));el('dmd').setAttribute('aria-label',r.record.title+' '+r.record.detail);}
     const b=game.balls[0],loc=game.ready?'Shooter lane':b?.path?b.path.id:b?.y<360?'Upper playfield':b?.y>720?'Flippers':'Midfield';
     const desc=loc+'. Left flipper '+(game.flips[0].held?'up':'down')+', right flipper '+(game.flips[1].held?'up':'down')+'.';
     if(desc!==lastDesc){lastDesc=desc;pad.setAttribute('aria-label',desc);}
   }
-  function press(i,key){if(state==='paused'||game.over)return;sound.unlock();held[i].add(key);game.flip(i,true);buttons[i].classList.add('on');hud();}
+  function press(i,key){if(state==='paused'||game.over||game.coilsOff)return;sound.unlock();held[i].add(key);game.flip(i,true);buttons[i].classList.add('on');hud();}
   function release(i,key){held[i].delete(key);if(!held[i].size){game.flip(i,false);buttons[i].classList.remove('on');}hud();}
   function launch(){if(state==='paused')return;if(game.over){game.start();posted=false;lastHud='';}sound.unlock();focus();if(game.launch()){state='playing';last=performance.now();debt=0;}hud();}
   function pause(){if(state==='playing'){state='paused';hands();debt=0;sound.rolling(0);text('status','Game paused.');hud();}}
@@ -658,7 +707,7 @@ class MechanicalSound{
       for(const e of game.events.splice(0))sound.hit(e);
       if(game.rule.record!==seen){seen=game.rule.record;sound.cue(seen.kind);}
       sound.rolling(game.balls.reduce((m,b)=>Math.max(m,Math.hypot(b.vx,b.vy)),0));
-      if(game.over&&!posted){posted=true;state='over';hands();sound.rolling(0);window.ArcadeScoreboard?.submitScore({...context,score:game.rule.score,meta:game.rule.castles+' castles · '+game.rule.trollKills+' trolls'});}
+      if(game.over&&!posted){posted=true;state='over';hands();sound.rolling(0);window.ArcadeScoreboard?.submitScore({...context,score:game.rule.score,meta:game.rule.totalCastles+' castles · '+game.rule.trollKills+' trolls'});}
     }
     sound.music(state==='playing'&&!document.hidden&&!game.ready,game.rule.mode);
     if(!document.hidden){hud();if(t-frameTick>=(state==='playing'?0:40)){view.draw(game,t/1000,state==='ready');frameTick=t;}if(t-dotTick>=50){view.dmdFrame(game,state==='paused'?game.clock:t/1000,state);dotTick=t;}}

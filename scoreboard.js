@@ -84,8 +84,7 @@
     notifyChange();
   }
 
-  // Enable after the arcade account owns and verifies the score service.
-  const SHARED_URL = '';
+  const SHARED_URL = 'https://joe-kim-arcade-scores.vercel.app/api/leaderboard';
   const TOKEN_KEY = 'jk-arcade-score-session-v1';
   const BOARD_KEY = 'jk-arcade-shared-bests-v1';
   let busy = false, again = false, dirty = false, connected = false, syncMessage = '';
@@ -125,6 +124,37 @@
     }
     return [...best.values()];
   }
+
+  function coveredByBoard(row, board) {
+    const best = board.scores?.find(s => s.player === row.player && s.gameId === row.gameId);
+    if (!best) return false;
+    return best.lowerIsBetter ? best.score <= row.score : best.score >= row.score;
+  }
+
+  function scoresToSend(player, catalog, board) {
+    const local = storedRuns().filter(row => row.player === player && catalog.has(row.gameId)
+      && Number(String(row.id).split('-')[0]) > archiveCutoff(board, row));
+    const waiting = local.filter(row => row.pendingSync);
+    const historical = personalBests(local.filter(row => !row.pendingSync && !coveredByBoard(row, board)));
+    return waiting.concat(historical);
+  }
+
+  function acknowledgeScores(player, sent, board) {
+    const delivered = new Set(sent.map(row => row.gameId + '/' + row.id));
+    const queued = [], history = new Map();
+    for (const row of storedRuns()) {
+      if (row.player !== player) { queued.push(row); continue; }
+      if (Number(String(row.id).split('-')[0]) <= archiveCutoff(board, row)) continue;
+      if (row.pendingSync && delivered.has(row.gameId + '/' + row.id) && coveredByBoard(row, board)) {
+        delete row.pendingSync;
+      }
+      if (row.pendingSync) { queued.push(row); continue; }
+      if (!history.has(row.gameId)) history.set(row.gameId, []);
+      history.get(row.gameId).push(row);
+    }
+    for (const runs of history.values()) queued.push(...runs.sort(compareRuns).slice(0,25));
+    write(SCORES_KEY, queued);
+  }
   async function remote(data, token) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
@@ -157,12 +187,23 @@
     if (!force && Date.now()-lastSync<20000) return;
     busy=true;lastSync=Date.now();
     try {
-      const catalog = new Set((window.ARCADE_GAMES || []).map(g=>g.id));
+      const catalog = new Set(getKnownGames().map(game => game.id));
       const board = read(BOARD_KEY,{});
-      const mine = storedRuns().filter(r=>r.player===player && catalog.has(r.gameId) && Number(String(r.id).split('-')[0])>archiveCutoff(board,r));
-      const received = await remote({action:'sync',scores:personalBests(mine)},token);
+      const sent = scoresToSend(player, catalog, board).slice(0,64);
+      const scores = sent.map(({id, gameId, player, score, unit, lowerIsBetter, meta}) =>
+        ({id, gameId, player, score, unit, lowerIsBetter, meta:String(meta || '').slice(0,120)}));
+      const received = await remote({action:'sync',scores},token);
       if (token !== tokenFor(getSignedInUser())) return;
-      acceptBoard(received);connected=true;dirty=false;syncMessage='';
+      acceptBoard(received);
+      const latest = read(BOARD_KEY, received);
+      acknowledgeScores(player, sent, latest);
+      const remaining = scoresToSend(player, catalog, latest);
+      dirty = remaining.length > 0;
+      const handledBatch = sent.every(row => !remaining.some(next => next.id === row.id && next.gameId === row.gameId));
+      if (dirty && handledBatch) again = true;
+      connected = true;
+      syncMessage = dirty && !again ? 'A score is waiting to upload. Check this device’s date and time.' : '';
+      clearTimeout(retryTimer);
       notifyChange();
     } catch (e) {
       if (token !== tokenFor(getSignedInUser())) return;
@@ -178,7 +219,7 @@
   }
   window.addEventListener('online',()=>requestSync(true));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestSync();});
-  setInterval(()=>{if(modalOpen&&!document.hidden)requestSync();},45000);
+  setInterval(()=>{if(modalOpen&&!document.hidden)requestSync(true);},20000);
 
 
   function getAllScores() {
@@ -222,8 +263,14 @@
     };
 
     const mine = r => r.gameId === entry.gameId && r.player === entry.player;
-    const recent = [...all.filter(mine), entry].sort(compareRuns).slice(0,25);
-    write(SCORES_KEY,[...all.filter(r=>!mine(r)),...recent]);
+    if (SHARED_URL) {
+      // Keep every unsent finish, including a lower score earned after a reset on another device.
+      entry.pendingSync = true;
+      write(SCORES_KEY, [...all, entry]);
+    } else {
+      const recent = [...all.filter(mine), entry].sort(compareRuns).slice(0,25);
+      write(SCORES_KEY,[...all.filter(r=>!mine(r)),...recent]);
+    }
     dirty=true;notifyChange();requestSync(true);
     const bests=getScoresForGame(gameId), personal=bests.find(r=>r.player===entry.player);
     const rank=personal ? 1+bests.filter(r=>r.score!==personal.score&&compareRuns(r,personal)<0).length : -1;
@@ -262,7 +309,7 @@
       const board=await remote({action:'reset',game:gameId},token);
       if(token!==tokenFor(getSignedInUser()))return;
       acceptBoard(board);
-      write(SCORES_KEY,storedRuns().filter(row=>Number(String(row.id).split('-')[0])>archiveCutoff(board,row)));
+      acknowledgeScores(player, [], read(BOARD_KEY,board));
       syncMessage='';notifyChange();requestSync(true);
     }catch{syncMessage='Could not reset scores. Please try again.';notifyChange();}
   }
@@ -459,6 +506,7 @@
   function renderAuthArea(el) {
     const authArea = el.querySelector('#sb-auth-area');
     const signedUser = getSignedInUser();
+    const connecting = Boolean(SHARED_URL && signedUser && !tokenFor(signedUser));
 
     if (signedUser && !showSwitchForm) {
       authArea.innerHTML = `
@@ -468,7 +516,7 @@
             <span>Signed in as <strong>${escapeHtml(signedUser)}</strong></span>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
-            <button type="button" id="sb-switch-btn" class="btn" style="padding:5px 10px; font-size:12px;">${!SHARED_URL || tokenFor(signedUser) ? 'Switch Player' : 'Connect scores'}</button>
+            <button type="button" id="sb-switch-btn" class="btn" style="padding:5px 10px; font-size:12px;">${connecting ? 'Connect scores' : 'Switch Player'}</button>
             <button type="button" id="sb-signout-btn" class="btn" style="padding:5px 10px; font-size:12px;">Sign Out</button>
           </div>
         </div>
@@ -477,6 +525,7 @@
         showSwitchForm = true;
         loginErrorMsg = '';
         renderModal();
+        authArea.querySelector(connecting ? '#sb-code-input' : '#sb-name-input')?.focus();
       });
       authArea.querySelector('#sb-signout-btn').addEventListener('click', () => {
         signOut();
@@ -494,15 +543,15 @@
 
     authArea.innerHTML = `
       ${pendingBanner}
-      <div class="sb-player-label">${signedUser ? 'Switch Player (JOE or KIM)' : 'Arcade Sign-In (JOE or KIM only)'}</div>
+      <div class="sb-player-label">${connecting ? 'Connect scores for ' + escapeHtml(signedUser) : signedUser ? 'Switch Player' : 'Arcade Sign-In'}</div>
       <form id="sb-login-form" class="sb-login-form" autocomplete="off">
-        <div class="sb-quick-names">
+        ${connecting ? '' : `<div class="sb-quick-names">
           <button type="button" class="pill sb-pick-name" data-name="JOE">JOE</button>
           <button type="button" class="pill sb-pick-name" data-name="KIM">KIM</button>
-        </div>
-        <input id="sb-name-input" class="sb-input sb-input-initials" type="text" maxlength="3" placeholder="JOE / KIM" aria-label="3-letter player name" required />
+        </div>`}
+        <input id="sb-name-input" class="sb-input sb-input-initials" type="${connecting ? 'hidden' : 'text'}" maxlength="3" placeholder="JOE / KIM" aria-label="3-letter player name" ${connecting ? 'readonly' : 'required'} />
         <input id="sb-code-input" class="sb-input" type="password" placeholder="Secret code" aria-label="Secret code" required />
-        <button type="submit" class="btn btn-primary" style="padding:6px 13px; font-size:12.5px;">Sign In</button>
+        <button type="submit" class="btn btn-primary" style="padding:6px 13px; font-size:12.5px;">${connecting ? 'Connect scores' : 'Sign In'}</button>
         ${signedUser ? `<button type="button" id="sb-cancel-switch" class="btn" style="padding:6px 10px; font-size:12px;">Cancel</button>` : ''}
       </form>
       <div id="sb-login-error" class="sb-login-error"${loginErrorMsg ? '' : ' hidden'}>${escapeHtml(loginErrorMsg)}</div>
@@ -510,7 +559,10 @@
 
     const nameInput = authArea.querySelector('#sb-name-input');
     const codeInput = authArea.querySelector('#sb-code-input');
-    if(signedUser)nameInput.value=signedUser;
+    if(signedUser) {
+      nameInput.value=signedUser;
+      authArea.querySelector('.sb-pick-name[data-name="'+signedUser+'"]')?.classList.add('active');
+    }
 
     authArea.querySelectorAll('.sb-pick-name').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -627,10 +679,10 @@
     shareMessage='';
     modalOpen = true;
     modalEl.hidden = false;
-    requestSync();
+    requestSync(true);
     renderModal();
     if (focusSignIn) {
-      const input = modalEl.querySelector('#sb-name-input');
+      const input = modalEl.querySelector('#sb-name-input:not([type="hidden"])') || modalEl.querySelector('#sb-code-input');
       if (input) input.focus();
     }
   }

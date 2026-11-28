@@ -52,8 +52,8 @@
     </main>
   </div>
 
-  <script src="games.js?v=dc6f03c35566"></script>
-  <script src="scoreboard.js?v=ce4998eb707f"></script>
+  <script src="games.js?v=72ba48594e3b"></script>
+  <script src="scoreboard.js?v=66414ed544c1"></script>
   <script>
     (() => {
       if (window.ArcadeScoreboard) {
@@ -134,9 +134,11 @@
         emptyState.style.display = 'none';
 
         for (const g of filtered) {
-          const champ = window.ArcadeScoreboard ? window.ArcadeScoreboard.getChampionForGame(g.id) : null;
+          const ranked = window.ArcadeScoreboard?.getScoresForGame(g.id) || [];
+          const champ = ranked[0];
+          const leaders = ranked.filter(run => run.score === champ.score).map(run => run.player).join(' &amp; ');
           const footerLeft = champ
-            ? `<span class="card-champ">👑 ${champ.player} · ${window.ArcadeScoreboard.formatScore(champ.score, champ.unit)}</span>`
+            ? `<span class="card-champ">👑 ${leaders} · ${window.ArcadeScoreboard.formatScore(champ.score, champ.unit)}</span>`
             : `<span>${g.controls || 'Ready to play'}</span>`;
           const card = document.createElement('a');
           card.href = g.version ? g.path + '?v=' + g.version : g.path;

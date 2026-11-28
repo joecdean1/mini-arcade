@@ -13,7 +13,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/medieval-madness/index.html",
-    "version": "02754cbdd1a5",
+    "version": "396d20347daf",
     "addedAt": "2026-11-27"
   },
   {
@@ -26,7 +26,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/playhouse-pinball/index.html",
-    "version": "6a02c5f4ddb2",
+    "version": "5689ad8bc53c",
     "addedAt": "2026-11-26"
   },
   {
@@ -39,7 +39,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Mouse / Touch",
     "createdBy": "Claude",
     "path": "games/kresson-golf/index.html",
-    "version": "5ffd43851dfc",
+    "version": "2c2131aa9c68",
     "addedAt": "2026-11-26"
   },
   {
@@ -52,7 +52,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/channel-flip-pinball/index.html",
-    "version": "2d37c742d843",
+    "version": "05d46ce359e6",
     "addedAt": "2026-11-26"
   },
   {
@@ -65,7 +65,7 @@ window.ARCADE_GAMES = [
     "controls": "Mouse + Web Audio",
     "createdBy": "Antigravity",
     "path": "games/bounce-synth/index.html",
-    "version": "20ac9e081742",
+    "version": "ebc97fe8d28a",
     "addedAt": "2026-11-26"
   },
   {
@@ -78,7 +78,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/blockwave-arcade/index.html",
-    "version": "996440da1586",
+    "version": "6646ef18a43d",
     "addedAt": "2026-11-26"
   }
 ];

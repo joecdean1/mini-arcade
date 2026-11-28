@@ -1,0 +1,6 @@
+{
+  "name": "joe-kim-arcade-scores",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@vercel/blob": "2.9.0" }
+}
