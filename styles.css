@@ -617,8 +617,16 @@ button, select, input {
   gap: 8px;
 }
 
-.sb-player-btn {
-  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+.sb-picker-label {
+  padding: 0 3px 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sb-picker .seg-btn { min-height: 28px; padding-inline: 10px; }
+.sb-player-bar[hidden] { display: none; }
+@media (max-width: 680px) {
+  .topbar { flex-wrap: wrap; gap: 8px; padding: 9px 12px; }
+  .sb-topbar-group { flex-wrap: wrap; }
 }
 
 .sb-backdrop {
@@ -680,62 +688,15 @@ button, select, input {
   letter-spacing: -0.02em;
 }
 
-.sb-subtitle {
-  margin: 2px 0 0;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
 .sb-player-bar {
   padding: 14px 20px;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.sb-player-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-}
-
-.sb-player-row {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-}
-
-.sb-player-chips {
-  display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-}
-
-.sb-add-form {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sb-input {
-  width: 155px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--fg);
-  font-size: 12.5px;
-  outline: none;
-}
-
-.sb-input:focus {
-  border-color: var(--primary);
+  gap: 8px;
 }
 
 .sb-tabs {
@@ -914,102 +875,6 @@ button, select, input {
   color: #b45309;
 }
 
-/* Sign-In Reminder Banner & Auth Form */
-.sb-reminder {
-  position: relative;
-  z-index: 15;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent-pink) 30%, var(--border));
-  background: color-mix(in srgb, var(--primary) 14%, var(--bg-elevated));
-  backdrop-filter: blur(10px);
-}
-
-.sb-reminder[hidden] {
-  display: none;
-}
-
-.sb-reminder-inner {
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 8px 24px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 13px;
-  color: var(--fg);
-}
-
-.sb-reminder-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sb-signed-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.sb-signed-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13.5px;
-  color: var(--fg);
-}
-
-.sb-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #4ade80;
-  box-shadow: 0 0 8px #4ade80;
-}
-
-.sb-login-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.sb-quick-names {
-  display: inline-flex;
-  gap: 5px;
-}
-
-.sb-input-initials {
-  width: 118px;
-  text-transform: uppercase;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-align: center;
-}
-
-.sb-login-error {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--danger);
-}
-
-.sb-login-error[hidden] {
-  display: none;
-}
-
-.sb-pending-banner {
-  padding: 8px 11px;
-  border-radius: 9px;
-  font-size: 12.5px;
-  background: color-mix(in srgb, #fbbf24 14%, var(--bg-elevated));
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  color: var(--fg);
-}
-
 /* Shared cabinet sizing. Keep every control outside the playfield. */
 .arcade-size-button {
   align-self: stretch;
@@ -1021,7 +886,7 @@ button, select, input {
 .instructions-panel > .arcade-controls-button { display: none; }
 .arcade-size-button[aria-pressed="true"]::before { content: '↙'; }
 html.arcade-maximized, .arcade-maximized body { overflow: hidden; }
-.arcade-maximized .topbar, .arcade-maximized .sb-reminder { display: none; }
+.arcade-maximized .topbar { display: none; }
 .arcade-maximized .arcade-layout {
   box-sizing: border-box;
   width: 100%;
@@ -1077,4 +942,3 @@ html.arcade-maximized, .arcade-maximized body { overflow: hidden; }
 .sb-crown-bar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
 .sb-crown-bar[hidden],.sb-footer [hidden] { display:none; }
 .sb-footer { flex-wrap:wrap; }
-#sb-share-url { max-width:100%; }

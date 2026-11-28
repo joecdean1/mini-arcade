@@ -1,44 +1,36 @@
 const players = ['JOE', 'KIM'];
-const keyPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export function emptyBoard() { return {scores: [], cleared: {JOE: {}, KIM: {}}}; }
-export function cutoff(board, player, game) { return Math.max(board.cleared[player].all || 0, board.cleared[player][game] || 0); }
-function validGame(g) { return typeof g === 'string' && g !== 'all' && g !== 'constructor' && g.length <= 80 && keyPattern.test(g); }
-function normalized(row, player, now) {
-  if (!row || !validGame(row.gameId) || !Number.isSafeInteger(row.score) || row.score <= 0 ||
-      typeof row.id !== 'string' || !/^\d{13}-[a-z0-9-]{1,64}$/.test(row.id)) return null;
-  const created = Number(row.id.split('-')[0]);
-  if (created > now + 300000) return null;
-  const golf = row.gameId === 'kresson-golf';
-  return {id:row.id, gameId:row.gameId, player, score:row.score, date:new Date(created).toISOString().slice(0,10),
-    lowerIsBetter:golf || row.unit === 'time_ms' || row.lowerIsBetter === true,
-    unit:golf ? 'strokes' : row.unit === 'time_ms' ? 'time_ms' : 'points',
-    meta:typeof row.meta === 'string' ? row.meta.slice(0,120) : ''};
+
+export function emptyBoard() {
+  return {scores: [], cleared: {JOE: {}, KIM: {}}, revision: 0};
 }
-export function updateBoard(board, player, req, now = Date.now()) {
-  if (!players.includes(player)) throw Error('Invalid player');
-  if (req.action === 'reset') {
-    if (req.game !== 'all' && !validGame(req.game)) throw Error('Invalid game');
-    if (now <= cutoff(board, player, req.game)) return false;
-    board.cleared[player][req.game] = now;
-    board.scores = board.scores.filter(row => {
-      if (row.player !== player || (req.game !== 'all' && req.game !== row.gameId)) return true;
-      const playedAt = Number(row.id.split('-')[0]);
-      return Math.min(playedAt, row.savedAt ?? playedAt) > now;
-    });
-    return true;
-  }
-  if (req.action !== 'sync' || !Array.isArray(req.scores) || req.scores.length > 64) throw Error('Invalid scores');
+
+export function updateBests(board, runs, games, now) {
   let changed = false;
-  for (const candidate of req.scores) {
-    const row = normalized(candidate, player, now);
-    if (!row || row.player !== candidate.player || Number(row.id.split('-')[0]) <= cutoff(board, player, row.gameId)) continue;
-    const i = board.scores.findIndex(s => s.player === player && s.gameId === row.gameId);
-    if (i < 0 && board.scores.length >= 256) throw Error('Board is full');
-    const previous = board.scores[i];
-    if (previous && (previous.lowerIsBetter ? row.score >= previous.score : row.score <= previous.score)) continue;
-    row.savedAt = now;
-    if (i < 0) board.scores.push(row); else board.scores[i] = row;
+  for (const run of runs) {
+    if (!run || !players.includes(run.player) || !games.has(run.gameId) ||
+        !Number.isSafeInteger(run.score) || run.score <= 0 ||
+        typeof run.id !== 'string' || !/^\d{13}-[a-z0-9-]{1,64}$/.test(run.id)) continue;
+    const playedAt = Number(run.id.split('-')[0]);
+    const cleared = board.cleared?.[run.player] || {};
+    if (playedAt <= Math.max(cleared.all || 0, cleared[run.gameId] || 0) || playedAt > now + 300000) continue;
+
+    const index = board.scores.findIndex(best => best.player === run.player && best.gameId === run.gameId);
+    const previous = board.scores[index];
+    const rule = previous || board.scores.find(best => best.gameId === run.gameId);
+    const unit = rule?.unit || (run.gameId === 'kresson-golf' ? 'strokes' : run.unit === 'time_ms' ? 'time_ms' : 'points');
+    const lowerIsBetter = rule?.lowerIsBetter ?? (unit !== 'points' || run.lowerIsBetter === true);
+    if (previous && (lowerIsBetter ? run.score >= previous.score : run.score <= previous.score)) continue;
+
+    const best = {id:run.id, gameId:run.gameId, player:run.player, score:run.score, unit, lowerIsBetter, savedAt:now};
+    if (index < 0) board.scores.push(best);
+    else board.scores[index] = best;
     changed = true;
   }
   return changed;
+}
+
+export function publicBoard(board) {
+  const scores = board.scores.map(({gameId, player, score, unit, lowerIsBetter}) =>
+    ({id:'best-' + gameId + '-' + player, gameId, player, score, unit, lowerIsBetter}));
+  return {scores, cleared:board.cleared || {JOE:{}, KIM:{}}, revision:board.revision || 0};
 }

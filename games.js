@@ -13,7 +13,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Mouse / Touch",
     "createdBy": "Claude",
     "path": "games/thunderworks-pinball/index.html",
-    "version": "7d09ab61f88d",
+    "version": "a772fd74fba4",
     "addedAt": "2026-11-27"
   },
   {
@@ -26,7 +26,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/medieval-madness/index.html",
-    "version": "279bff52f396",
+    "version": "684c4657f2a9",
     "addedAt": "2026-11-27"
   },
   {
@@ -39,7 +39,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Mouse / Touch",
     "createdBy": "Claude",
     "path": "games/ace-in-the-cup/index.html",
-    "version": "0cebc8460f43",
+    "version": "0a917738f802",
     "addedAt": "2026-11-27"
   },
   {
@@ -52,7 +52,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/playhouse-pinball/index.html",
-    "version": "a14aaf16f45e",
+    "version": "6d1c8ca37f57",
     "addedAt": "2026-11-26"
   },
   {
@@ -65,7 +65,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Mouse / Touch",
     "createdBy": "Claude",
     "path": "games/kresson-golf/index.html",
-    "version": "de38f03efe59",
+    "version": "104a076f5f56",
     "addedAt": "2026-11-26"
   },
   {
@@ -78,7 +78,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/channel-flip-pinball/index.html",
-    "version": "c971d6ace36f",
+    "version": "b09c421e3aca",
     "addedAt": "2026-11-26"
   },
   {
@@ -91,7 +91,7 @@ window.ARCADE_GAMES = [
     "controls": "Mouse + Web Audio",
     "createdBy": "Antigravity",
     "path": "games/bounce-synth/index.html",
-    "version": "2e8b4d1b8db7",
+    "version": "5f5944fb85cd",
     "addedAt": "2026-11-26"
   },
   {
@@ -104,7 +104,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/blockwave-arcade/index.html",
-    "version": "f5551346bebf",
+    "version": "7850f28c39fc",
     "addedAt": "2026-11-26"
   }
 ];
