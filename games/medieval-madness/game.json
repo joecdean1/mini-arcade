@@ -1,0 +1,11 @@
+{
+  "id": "medieval-madness",
+  "title": "Medieval Madness",
+  "tagline": "Storm the castle, knock down trolls, and challenge the King of Payne on the 1997 pinball table.",
+  "category": "Arcade",
+  "icon": "🏰",
+  "gradient": "linear-gradient(135deg, #392e52 0%, #884541 60%, #caa254 100%)",
+  "controls": "Keyboard or touch",
+  "createdBy": "Codex",
+  "addedAt": "2026-11-27"
+}

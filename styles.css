@@ -753,7 +753,7 @@ button, select, input {
 
 .sb-champs-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
   gap: 12px;
 }
 
@@ -1069,3 +1069,12 @@ html.arcade-maximized, .arcade-maximized body { overflow: hidden; }
   .arcade-maximized .cabinet .backbox .meters { display: none !important; }
   .arcade-maximized .cabinet .goals { padding: 2px; }
 }
+
+.sb-game-board { min-width:0; padding:10px; border:1px solid var(--border); border-radius:12px; }
+.sb-game-board h3 { margin:0 0 8px; font-size:15px; }
+.sb-game-board .sb-row { gap:8px; padding:7px 9px; margin-top:4px; }
+.sb-game-board .sb-row-score,.sb-game-board .sb-row-meta { margin-left:auto; }
+.sb-crown-bar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+.sb-crown-bar[hidden],.sb-footer [hidden] { display:none; }
+.sb-footer { flex-wrap:wrap; }
+#sb-share-url { max-width:100%; }

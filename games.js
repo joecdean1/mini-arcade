@@ -4,6 +4,19 @@
 
 window.ARCADE_GAMES = [
   {
+    "id": "medieval-madness",
+    "title": "Medieval Madness",
+    "tagline": "Storm the castle, knock down trolls, and challenge the King of Payne on the 1997 pinball table.",
+    "category": "Arcade",
+    "icon": "🏰",
+    "gradient": "linear-gradient(135deg, #392e52 0%, #884541 60%, #caa254 100%)",
+    "controls": "Keyboard or touch",
+    "createdBy": "Codex",
+    "path": "games/medieval-madness/index.html",
+    "version": "02754cbdd1a5",
+    "addedAt": "2026-11-27"
+  },
+  {
     "id": "playhouse-pinball",
     "title": "Pee-wee’s Playhouse Pinball",
     "tagline": "Spell Conky’s secret word to start Chairry’s multiball party. Sweep all three bumpers for the big bonus.",
@@ -13,7 +26,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/playhouse-pinball/index.html",
-    "version": "cb67548f05ff",
+    "version": "6a02c5f4ddb2",
     "addedAt": "2026-11-26"
   },
   {
@@ -26,7 +39,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Mouse / Touch",
     "createdBy": "Claude",
     "path": "games/kresson-golf/index.html",
-    "version": "00df37db29a7",
+    "version": "5ffd43851dfc",
     "addedAt": "2026-11-26"
   },
   {
@@ -39,7 +52,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/channel-flip-pinball/index.html",
-    "version": "2aa761eaecc1",
+    "version": "2d37c742d843",
     "addedAt": "2026-11-26"
   },
   {
@@ -52,7 +65,7 @@ window.ARCADE_GAMES = [
     "controls": "Mouse + Web Audio",
     "createdBy": "Antigravity",
     "path": "games/bounce-synth/index.html",
-    "version": "dd4576793adb",
+    "version": "20ac9e081742",
     "addedAt": "2026-11-26"
   },
   {
@@ -65,7 +78,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard or touch",
     "createdBy": "Codex",
     "path": "games/blockwave-arcade/index.html",
-    "version": "3848a263605e",
+    "version": "996440da1586",
     "addedAt": "2026-11-26"
   }
 ];

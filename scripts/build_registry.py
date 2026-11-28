@@ -104,6 +104,11 @@ def main() -> int:
     if count != 1:
         print("Error: expected one arcade game registry script in index.html", file=sys.stderr)
         return 1
+    updated_home = re.sub(
+        r'((?:src|href)=")(styles\.css|scoreboard\.js)(?:\?v=[a-z0-9]+)?(")',
+        lambda m: f'{m[1]}{m[2]}?v={shared_versions[m[2]]}{m[3]}',
+        updated_home,
+    )
     OUT_FILE.write_text(registry, encoding="utf-8")
     if updated_home != homepage:
         HOME_PAGE.write_text(updated_home, encoding="utf-8")

@@ -61,6 +61,8 @@
       localStorage.setItem(AUTH_KEY, user);
     } catch {}
 
+    if (SHARED_URL) connectScores(user,secretCode);
+
     // If a run finished right before signing in, save it automatically now!
     let savedPending = null;
     if (pendingScore) {
@@ -75,32 +77,119 @@
 
   function signOut() {
     try {
+      loginAttempt++;connected=false;syncMessage='';
+      localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(AUTH_KEY);
     } catch {}
     notifyChange();
   }
 
-  function getAllScores() {
-    const list = safeParse(localStorage.getItem(SCORES_KEY), []);
-    return Array.isArray(list) ? list : [];
+  // Enable after the arcade account owns and verifies the score service.
+  const SHARED_URL = '';
+  const TOKEN_KEY = 'jk-arcade-score-session-v1';
+  const BOARD_KEY = 'jk-arcade-shared-bests-v1';
+  let busy = false, again = false, dirty = false, connected = false, syncMessage = '';
+  let retryTimer = 0, lastSync = 0;
+  function read(key, fallback) {
+    try { return safeParse(localStorage.getItem(key), fallback); } catch { return fallback; }
   }
-
-  function saveAllScores(list) {
+  function write(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+  }
+  function tokenFor(player) {
+    const session = read(TOKEN_KEY, {});
+    return player && session.player === player ? session.token : null;
+  }
+  function acceptBoard(board) {
+    if (!Array.isArray(board?.scores) || !board.cleared || (board.revision||0)<(read(BOARD_KEY,{}).revision||0)) return false;
+    write(BOARD_KEY,board);return true;
+  }
+  function archiveCutoff(board, row) {
+    const removed = board.cleared?.[row.player] || {};
+    return Math.max(removed.all || 0, removed[row.gameId] || 0);
+  }
+  function storedRuns() {
+    const rows = read(SCORES_KEY, []);
+    return Array.isArray(rows) ? rows.filter(r => r && normalizeUser(r.player) && typeof r.gameId==='string' && Number.isSafeInteger(r.score) && r.score>0).map(r=>({...r,player:normalizeUser(r.player)})) : [];
+  }
+  function compareRuns(a, b) {
+    const smaller = a.gameId === 'kresson-golf' || a.unit === 'time_ms' || a.lowerIsBetter;
+    return (smaller ? a.score - b.score : b.score - a.score) ||
+      String(a.id).localeCompare(String(b.id));
+  }
+  function personalBests(rows) {
+    const best = new Map();
+    for (const row of rows) {
+      const key = row.gameId + '/' + row.player;
+      if (!best.has(key) || compareRuns(row,best.get(key)) < 0) best.set(key,row);
+    }
+    return [...best.values()];
+  }
+  async function remote(data, token) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      localStorage.setItem(SCORES_KEY, JSON.stringify(list));
-    } catch {}
-    notifyChange();
+      const headers = {'Content-Type':'application/json'};
+      if (token) headers.Authorization = 'Bearer ' + token;
+      const response = await fetch(SHARED_URL,{method:'POST',headers,body:JSON.stringify(data),signal:controller.signal,credentials:'omit',cache:'no-store'});
+      if (!response.ok) throw Object.assign(new Error('Score service unavailable'),{status:response.status});
+      return await response.json();
+    } finally { clearTimeout(timeout); }
   }
+  let loginAttempt = 0;
+  async function connectScores(player,code) {
+    const attempt = ++loginAttempt;
+    syncMessage = 'Connecting the shared board…';
+    try {
+      const {token} = await remote({action:'login',player,code});
+      if (attempt !== loginAttempt || player !== getSignedInUser()) return;
+      write(TOKEN_KEY,{player,token});syncMessage='';requestSync(true);
+    } catch {
+      if (attempt !== loginAttempt || player !== getSignedInUser()) return;
+      syncMessage='Saved on this device. Use Connect scores to try again.';
+      notifyChange();
+    }
+  }
+  async function requestSync(force = false) {
+    const player = getSignedInUser(), token = tokenFor(player);
+    if (!SHARED_URL || !token) return;
+    if (busy) { if (force) again=true; return; }
+    if (!force && Date.now()-lastSync<20000) return;
+    busy=true;lastSync=Date.now();
+    try {
+      const catalog = new Set((window.ARCADE_GAMES || []).map(g=>g.id));
+      const board = read(BOARD_KEY,{});
+      const mine = storedRuns().filter(r=>r.player===player && catalog.has(r.gameId) && Number(String(r.id).split('-')[0])>archiveCutoff(board,r));
+      const received = await remote({action:'sync',scores:personalBests(mine)},token);
+      if (token !== tokenFor(getSignedInUser())) return;
+      acceptBoard(received);connected=true;dirty=false;syncMessage='';
+      notifyChange();
+    } catch (e) {
+      if (token !== tokenFor(getSignedInUser())) return;
+      connected=false;
+      if(e.status===401){write(TOKEN_KEY,{});syncMessage='Sign in again to sync your scores.';}
+      else {syncMessage='Offline. This device will retry when it can reach the shared board.';
+        clearTimeout(retryTimer);retryTimer=setTimeout(()=>requestSync(true),60000);}
+      notifyChange();
+    } finally {
+      busy=false;
+      if(again){again=false;requestSync(true);}
+    }
+  }
+  window.addEventListener('online',()=>requestSync(true));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestSync();});
+  setInterval(()=>{if(modalOpen&&!document.hidden)requestSync();},45000);
 
+
+  function getAllScores() {
+    const board = read(BOARD_KEY, {});
+    const local = storedRuns().filter(r=>Number(String(r.id).split('-')[0])>archiveCutoff(board,r) || !archiveCutoff(board,r));
+    const shared = getSignedInUser() && Array.isArray(board.scores) ? board.scores : [];
+    return [...new Map([...local,...shared].map(row=>[row.gameId+'/'+row.player+'/'+row.id,row])).values()];
+  }
   function getScoresForGame(gameId, limit = 10) {
-    const rows = getAllScores().filter(r => r.gameId === gameId);
-    rows.sort((a, b) => {
-      if (a.lowerIsBetter && b.lowerIsBetter) return a.score - b.score;
-      return b.score - a.score;
-    });
-    return rows.slice(0, limit);
+    return personalBests(getAllScores().filter(row=>row.gameId===gameId)).sort(compareRuns).slice(0,limit);
   }
-
   function getChampionForGame(gameId) {
     const top = getScoresForGame(gameId, 1);
     return top[0] || null;
@@ -119,7 +208,7 @@
 
   function persistScore({ gameId, gameTitle, score, player, meta = '', lowerIsBetter = false, unit = 'points' }) {
     const prevTop = getChampionForGame(gameId);
-    const all = getAllScores();
+    const all = storedRuns();
     const entry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       gameId: String(gameId),
@@ -132,15 +221,12 @@
       date: new Date().toISOString().slice(0, 10)
     };
 
-    const sameGame = all.filter(r => r.gameId === entry.gameId);
-    const otherGames = all.filter(r => r.gameId !== entry.gameId);
-    sameGame.push(entry);
-    sameGame.sort((a, b) => (a.lowerIsBetter && b.lowerIsBetter ? a.score - b.score : b.score - a.score));
-    const trimmed = sameGame.slice(0, 25);
-
-    saveAllScores([...otherGames, ...trimmed]);
-
-    const rank = trimmed.findIndex(r => r.id === entry.id) + 1;
+    const mine = r => r.gameId === entry.gameId && r.player === entry.player;
+    const recent = [...all.filter(mine), entry].sort(compareRuns).slice(0,25);
+    write(SCORES_KEY,[...all.filter(r=>!mine(r)),...recent]);
+    dirty=true;notifyChange();requestSync(true);
+    const bests=getScoresForGame(gameId), personal=bests.find(r=>r.player===entry.player);
+    const rank=personal ? 1+bests.filter(r=>r.score!==personal.score&&compareRuns(r,personal)<0).length : -1;
     const isBest = !prevTop || (entry.lowerIsBetter ? entry.score < prevTop.score : entry.score > prevTop.score);
     return { saved: true, requiresSignIn: false, isBest, rank, entry };
   }
@@ -160,13 +246,25 @@
     return persistScore({ gameId, gameTitle, score, player: user, meta, lowerIsBetter, unit });
   }
 
-  function clearGameScores(gameId) {
-    if (!isSignedIn()) return;
-    if (gameId === 'all') {
-      saveAllScores([]);
-    } else {
-      saveAllScores(getAllScores().filter(r => r.gameId !== gameId));
+  async function clearGameScores(gameId) {
+    const player=getSignedInUser(),token=tokenFor(player);
+    if(!player)return;
+    if(!SHARED_URL){
+      const board=read(BOARD_KEY,{scores:[],cleared:{},revision:0});
+      board.cleared[player]=board.cleared[player]||{};
+      board.cleared[player][gameId]=Date.now();
+      write(BOARD_KEY,board);
+      write(SCORES_KEY,storedRuns().filter(row=>row.player!==player||(gameId!=='all'&&row.gameId!==gameId)));
+      notifyChange();return;
     }
+    if(!token)return;
+    try{
+      const board=await remote({action:'reset',game:gameId},token);
+      if(token!==tokenFor(getSignedInUser()))return;
+      acceptBoard(board);
+      write(SCORES_KEY,storedRuns().filter(row=>Number(String(row.id).split('-')[0])>archiveCutoff(board,row)));
+      syncMessage='';notifyChange();requestSync(true);
+    }catch{syncMessage='Could not reset scores. Please try again.';notifyChange();}
   }
 
   // Reactive listeners
@@ -180,11 +278,11 @@
       try { fn(); } catch {}
     }
     syncMountedUI();
-    if (modalOpen) renderModal();
+    if (modalOpen) renderModal(true);
   }
 
   window.addEventListener('storage', (e) => {
-    if (e.key === AUTH_KEY || e.key === SCORES_KEY) {
+    if (e.key === AUTH_KEY || e.key === SCORES_KEY || e.key === BOARD_KEY || e.key === TOKEN_KEY) {
       notifyChange();
     }
   });
@@ -192,6 +290,48 @@
   // ================================================================
   // Shared Best Score Board Modal, Login Box & Reminder Bar
   // ================================================================
+  let shareMessage='', incoming=null;
+  function shareUrl(){
+    const player=getSignedInUser();
+    const known=new Set(getKnownGames().map(g=>g.id));
+    const best=personalBests(getAllScores().filter(r=>r.player===player&&known.has(r.gameId)));
+    const data=best.map(r=>[r.gameId,r.score,r.id,r.unit==='time_ms'?'t':'p']);
+    const url=new URL(defaultContextGame?'../../index.html':'index.html',location.href);
+    url.hash='bests='+encodeURIComponent(JSON.stringify([player,data]));return url.href;
+  }
+  function incomingScores(){
+    if(!location.hash.startsWith('#bests=')||location.hash.length>12000)return null;
+    try{
+      const [player,rows]=JSON.parse(decodeURIComponent(location.hash.slice(7)));
+      const known=new Set(getKnownGames().map(g=>g.id));
+      if(!ALLOWED_USERS.includes(player)||!Array.isArray(rows)||rows.length>64)return null;
+      const scores=[];
+      for(const item of rows){
+        if(!Array.isArray(item)||item.length!==4)continue;
+        const [gameId,score,id,format]=item;
+        if(!known.has(gameId)||!Number.isSafeInteger(score)||score<=0||typeof id!=='string'||!/^\d{13}-[a-z0-9-]{1,64}$/.test(id))continue;
+        const date=Number(id.split('-')[0]);if(date>Date.now()+300000)continue;
+        const unit=gameId==='kresson-golf'?'strokes':format==='t'?'time_ms':'points';
+        scores.push({gameId,score,id,player,unit,lowerIsBetter:unit!=='points',date:new Date(date).toISOString().slice(0,10)});
+      }
+      return scores.length?{player,scores}:null;
+    }catch{return null;}
+  }
+  async function shareScores(){
+    const url=shareUrl();
+    try{await navigator.clipboard.writeText(url);shareMessage='Score link copied. Send it to the other player.';}
+    catch{const input=modalEl.querySelector('#sb-share-url');input.hidden=false;input.value=url;input.focus();input.select();shareMessage='Copy this score link and send it to the other player.';}
+    renderModal(true);
+  }
+  function importScores(){
+    if(!incoming)return;
+    const board=read(BOARD_KEY,{}),local=storedRuns();
+    const rows=incoming.scores.filter(r=>Number(r.id.split('-')[0])>archiveCutoff(board,r));
+    const totals=new Map(local.map(r=>[r.gameId+'/'+r.player+'/'+r.id,r]));
+    for(const r of rows)totals.set(r.gameId+'/'+r.player+'/'+r.id,r);
+    write(SCORES_KEY,[...totals.values()]);shareMessage=incoming.player+'’s scores have been added.';incoming=null;
+    history.replaceState(null,'',location.pathname+location.search);notifyChange();
+  }
   let modalEl = null;
   let modalOpen = false;
   let modalTab = 'all';
@@ -219,7 +359,7 @@
     reminderEl.hidden = true;
     reminderEl.innerHTML = `
       <div class="sb-reminder-inner">
-        <span>🔒 <strong>Not signed in</strong> — sign in as <strong>JOE</strong> or <strong>KIM</strong> to save your high scores.</span>
+        <span>🔒 <strong>Not signed in</strong> · sign in as <strong>JOE</strong> or <strong>KIM</strong> to save your high scores.</span>
         <div class="sb-reminder-actions">
           <button type="button" id="sb-reminder-signin" class="btn btn-primary" style="padding:5px 12px; font-size:12.5px;">Sign In</button>
           <button type="button" id="sb-reminder-dismiss" class="btn" style="padding:5px 9px; font-size:12px;" aria-label="Dismiss reminder">✕</button>
@@ -265,10 +405,12 @@
 
         <div id="sb-tabs" class="sb-tabs" role="tablist"></div>
 
+        <div id="sb-import" class="sb-crown-bar" hidden><span id="sb-import-label"></span><button id="sb-add" type="button" class="btn">Add to board</button></div>
         <div id="sb-body" class="sb-body"></div>
 
         <div class="sb-footer">
           <span id="sb-footer-note" class="sb-note"></span>
+          <input type="text" id="sb-share-url" aria-label="Score link" readonly hidden /><button id="sb-share" type="button" class="btn" hidden>Copy my score link</button>
           <button type="button" id="sb-clear-btn" class="btn btn-danger" style="padding:5px 10px; font-size:12px;">Reset Tab</button>
         </div>
       </div>
@@ -276,6 +418,8 @@
 
     document.body.appendChild(modalEl);
 
+    modalEl.querySelector('#sb-share').addEventListener('click',shareScores);
+    modalEl.querySelector('#sb-add').addEventListener('click',importScores);
     modalEl.querySelector('.sb-close').addEventListener('click', closeModal);
     modalEl.addEventListener('click', (e) => {
       if (e.target === modalEl) closeModal();
@@ -284,7 +428,7 @@
     modalEl.querySelector('#sb-clear-btn').addEventListener('click', () => {
       if (!isSignedIn()) return;
       const label = modalTab === 'all' ? 'ALL games' : 'this game';
-      if (!confirm(`Clear saved best scores for ${label}?`)) return;
+      if (!confirm(`Clear your own scores for ${label} ${SHARED_URL ? 'on every device' : 'on this device'}?`)) return;
       clearGameScores(modalTab);
       renderModal();
     });
@@ -306,11 +450,6 @@
         map.set(g.id, { id: g.id, title: g.title, icon: g.icon || '🎮' });
       }
     }
-    for (const r of getAllScores()) {
-      if (!map.has(r.gameId)) {
-        map.set(r.gameId, { id: r.gameId, title: r.gameTitle || r.gameId, icon: '🎮' });
-      }
-    }
     if (defaultContextGame && !map.has(defaultContextGame.id)) {
       map.set(defaultContextGame.id, defaultContextGame);
     }
@@ -329,7 +468,7 @@
             <span>Signed in as <strong>${escapeHtml(signedUser)}</strong></span>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
-            <button type="button" id="sb-switch-btn" class="btn" style="padding:5px 10px; font-size:12px;">Switch Player</button>
+            <button type="button" id="sb-switch-btn" class="btn" style="padding:5px 10px; font-size:12px;">${!SHARED_URL || tokenFor(signedUser) ? 'Switch Player' : 'Connect scores'}</button>
             <button type="button" id="sb-signout-btn" class="btn" style="padding:5px 10px; font-size:12px;">Sign Out</button>
           </div>
         </div>
@@ -371,6 +510,7 @@
 
     const nameInput = authArea.querySelector('#sb-name-input');
     const codeInput = authArea.querySelector('#sb-code-input');
+    if(signedUser)nameInput.value=signedUser;
 
     authArea.querySelectorAll('.sb-pick-name').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -408,11 +548,11 @@
     });
   }
 
-  function renderModal() {
+  function renderModal(preserveForm = false) {
     const el = ensureModal();
     const signedUser = getSignedInUser();
 
-    renderAuthArea(el);
+    if (!(preserveForm && el.querySelector('#sb-login-form')?.contains(document.activeElement))) renderAuthArea(el);
 
     const known = getKnownGames();
     if (modalTab !== 'all' && !known.some(g => g.id === modalTab)) {
@@ -437,89 +577,38 @@
       tabsEl.appendChild(t);
     }
 
+    el.querySelector('#sb-import').hidden=!incoming;
+    if(incoming)el.querySelector('#sb-import-label').textContent=incoming.player+' shared '+incoming.scores.length+' game '+(incoming.scores.length===1?'best.':'bests.');
     const bodyEl = el.querySelector('#sb-body');
     const clearBtn = el.querySelector('#sb-clear-btn');
     const footerNote = el.querySelector('#sb-footer-note');
     const allScores = getAllScores();
 
-    footerNote.textContent = signedUser
-      ? `Stays signed in as ${signedUser} on this browser.`
-      : 'Sign in as JOE or KIM to record new high scores.';
-
-    if (modalTab === 'all') {
-      clearBtn.textContent = 'Reset All';
-      clearBtn.hidden = !signedUser || allScores.length === 0;
-
-      if (known.length === 0 && allScores.length === 0) {
-        bodyEl.innerHTML = `<div class="sb-empty">Play any arcade game to post the first high score!</div>`;
-        return;
-      }
-
-      let html = `<div class="sb-champs-grid">`;
-      for (const g of known) {
-        const champ = getChampionForGame(g.id);
-        html += `
-          <button type="button" class="sb-champ-card" data-jump="${escapeHtml(g.id)}">
-            <div class="sb-champ-head">
-              <span>${escapeHtml(g.icon)} ${escapeHtml(g.title)}</span>
-              <span class="sb-champ-tag">${champ ? '👑 #1' : 'Open'}</span>
-            </div>
-            ${champ ? `
-              <div class="sb-champ-score">${escapeHtml(formatScore(champ.score, champ.unit))}</div>
-              <div class="sb-champ-meta"><strong>${escapeHtml(champ.player)}</strong>${champ.meta ? ` · ${escapeHtml(champ.meta)}` : ''}</div>
-            ` : `
-              <div class="sb-champ-empty">No score yet</div>
-            `}
-          </button>
-        `;
-      }
-      html += `</div>`;
-
-      const counts = new Map();
-      for (const g of known) {
-        const champ = getChampionForGame(g.id);
-        if (champ) counts.set(champ.player, (counts.get(champ.player) || 0) + 1);
-      }
-      if (counts.size > 0) {
-        const rankedPlayers = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-        html += `<div class="sb-crown-bar"><strong>Arcade Crowns:</strong> ${rankedPlayers.map(([p, c]) => `<span class="badge">👑 ${escapeHtml(p)} (${c})</span>`).join(' ')}</div>`;
-      }
-
-      bodyEl.innerHTML = html;
-      bodyEl.querySelectorAll('[data-jump]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          modalTab = btn.dataset.jump;
-          renderModal();
-        });
+    footerNote.textContent = shareMessage || (!SHARED_URL ? 'Best score per player. Exchange a score link to include another device.' : '') || syncMessage || (!signedUser ? 'Sign in to see both players’ scores from every device.' :
+      !tokenFor(signedUser) ? 'Connect scores with your arcade code to include your other devices.' :
+      dirty ? 'Saving your best to the shared board…' : connected ? 'Shared across Joe’s and Kim’s devices.' : 'Checking the shared board…');
+    const games = modalTab === 'all' ? known : known.filter(g=>g.id===modalTab);
+    const mine = allScores.some(r=>r.player===signedUser && (modalTab==='all'||r.gameId===modalTab));
+    clearBtn.textContent=modalTab==='all'?'Reset my scores':'Reset my game score';
+    clearBtn.hidden=!mine||(SHARED_URL&&!tokenFor(signedUser));
+    const shareBtn=el.querySelector('#sb-share');shareBtn.hidden=Boolean(SHARED_URL)||!signedUser||!getAllScores().some(r=>r.player===signedUser);
+    const crowns={JOE:0,KIM:0};
+    function table(game) {
+      const best=getScoresForGame(game.id);
+      const rows=best.map(row=>{
+        const rank=1+best.filter(other=>other.score!==row.score && compareRuns(other,row)<0).length;
+        if(rank===1)crowns[row.player]++;
+        return '<div class="sb-row'+(rank===1?' sb-row-top':'')+'"><span class="sb-rank">#'+rank+'</span><strong>'+escapeHtml(row.player)+'</strong><span class="sb-row-score">'+escapeHtml(formatScore(row.score,row.unit))+(row.unit==='strokes'?' strokes':'')+'</span></div>';
       });
-    } else {
-      const scores = getScoresForGame(modalTab, 10);
-      clearBtn.textContent = 'Reset Game';
-      clearBtn.hidden = !signedUser || scores.length === 0;
-
-      if (scores.length === 0) {
-        bodyEl.innerHTML = `<div class="sb-empty">${signedUser
-          ? `No high scores recorded here yet. Play a round as <strong>${escapeHtml(signedUser)}</strong> to claim #1!`
-          : 'No high scores yet. Sign in as <strong>JOE</strong> or <strong>KIM</strong> to claim #1!'}</div>`;
-        return;
+      for(const name of ALLOWED_USERS.filter(name=>!best.some(r=>r.player===name))){
+        rows.push('<div class="sb-row"><span aria-hidden="true">·</span><strong>'+name+'</strong><span class="sb-row-meta">No score yet</span></div>');
       }
-
-      const medals = ['🥇', '🥈', '🥉'];
-      bodyEl.innerHTML = `
-        <div class="sb-table">
-          ${scores.map((row, i) => `
-            <div class="sb-row${i === 0 ? ' sb-row-top' : ''}">
-              <span class="sb-rank">${medals[i] || `#${i + 1}`}</span>
-              <div class="sb-row-main">
-                <div class="sb-row-player">${escapeHtml(row.player)}</div>
-                <div class="sb-row-meta">${escapeHtml(row.meta || row.date)}</div>
-              </div>
-              <div class="sb-row-score">${escapeHtml(formatScore(row.score, row.unit))}</div>
-            </div>
-          `).join('')}
-        </div>
-      `;
+      return '<section class="sb-game-board"><h3>'+escapeHtml(game.icon)+' '+escapeHtml(game.title)+'</h3>'+rows.join('')+'</section>';
     }
+    const tables=games.map(table).join('');
+    const leaders=[...ALLOWED_USERS].sort((a,b)=>crowns[b]-crowns[a]);
+    const overall=modalTab==='all'?'<div class="sb-crown-bar"><strong>Game leads</strong> '+leaders.map(p=>'<span class="badge">'+p+' '+crowns[p]+'</span>').join('')+'</div>':'';
+    bodyEl.innerHTML=overall+'<div class="sb-champs-grid">'+tables+'</div>';
   }
 
   function openModal(initialGameId, focusSignIn = false) {
@@ -535,8 +624,10 @@
       showSwitchForm = true;
     }
     loginErrorMsg = '';
+    shareMessage='';
     modalOpen = true;
     modalEl.hidden = false;
+    requestSync();
     renderModal();
     if (focusSignIn) {
       const input = modalEl.querySelector('#sb-name-input');
@@ -560,7 +651,7 @@
       if (user) {
         btn.textContent = `👤 ${user}`;
         btn.className = 'btn sb-player-btn';
-        btn.title = `Signed in as ${user} — click to switch or sign out`;
+        btn.title = `Signed in as ${user} · click to switch or sign out`;
       } else {
         btn.textContent = '🔒 Sign In';
         btn.className = 'btn btn-primary sb-player-btn';
@@ -699,6 +790,7 @@
     syncMountedUI();
   }
 
+  queueMicrotask(()=>{requestSync(true);incoming=incomingScores();if(incoming)openModal('all');});
   window.ArcadeScoreboard = {
     ALLOWED_USERS,
     getPlayers,
