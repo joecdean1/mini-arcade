@@ -61,7 +61,10 @@
       localStorage.setItem(AUTH_KEY, user);
     } catch {}
 
-    if (SHARED_URL) connectScores(user,secretCode);
+    loginAttempt++;
+    pendingLogin = SHARED_URL ? {player:user,code:secretCode} : null;
+    connected=false;
+    syncMessage='';
 
     // If a run finished right before signing in, save it automatically now!
     let savedPending = null;
@@ -72,13 +75,15 @@
     }
 
     notifyChange();
+    requestSync(true);
     return { ok: true, user, savedPending };
   }
 
   function signOut() {
     try {
-      loginAttempt++;connected=false;syncMessage='';
+      loginAttempt++;pendingLogin=null;connected=false;syncMessage='';clearTimeout(retryTimer);
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(UPGRADE_KEY);
       localStorage.removeItem(AUTH_KEY);
     } catch {}
     notifyChange();
@@ -86,6 +91,7 @@
 
   const SHARED_URL = 'https://joe-kim-arcade-scores.vercel.app/api/leaderboard';
   const TOKEN_KEY = 'jk-arcade-score-session-v1';
+  const UPGRADE_KEY = 'jk-arcade-profile-upgrade';
   const BOARD_KEY = 'jk-arcade-shared-bests-v1';
   let busy = false, again = false, dirty = false, connected = false, syncMessage = '';
   let retryTimer = 0, lastSync = 0;
@@ -166,34 +172,96 @@
       return await response.json();
     } finally { clearTimeout(timeout); }
   }
-  let loginAttempt = 0;
-  async function connectScores(player,code) {
-    const attempt = ++loginAttempt;
-    syncMessage = 'Connecting the shared board…';
-    try {
-      const {token} = await remote({action:'login',player,code});
-      if (attempt !== loginAttempt || player !== getSignedInUser()) return;
-      write(TOKEN_KEY,{player,token});syncMessage='';requestSync(true);
-    } catch {
-      if (attempt !== loginAttempt || player !== getSignedInUser()) return;
-      syncMessage='Saved on this device. Use Connect scores to try again.';
-      notifyChange();
+  let loginAttempt = 0, pendingLogin = null;
+  let profileNotice = '';
+  const day = 86400000;
+  function takeProfileLink() {
+    const match = /^#arcade-profile=(JOE|KIM)\.([a-f0-9]{64})$/.exec(location.hash);
+    if (!match) return false;
+    if (getSignedInUser() !== match[1]) {
+      history.replaceState(null,'',location.pathname+location.search);
+      profileNotice = 'Open this link in the browser where ' + match[1] + ' is signed in.';
+      return true;
     }
+    profileNotice = '';
+    syncMessage = 'Syncing your saved scores…';
+    const saved = read(UPGRADE_KEY,{});
+    if (saved.player !== match[1] || saved.ticket !== match[2]) {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      const browser = Array.from(bytes, byte => byte.toString(16).padStart(2,'0')).join('');
+      write(UPGRADE_KEY,{player:match[1],ticket:match[2],browser});
+      if (read(UPGRADE_KEY,{}).browser !== browser) {
+        profileNotice = 'This browser could not save your login. Allow site storage, then reload this page.';
+        return true;
+      }
+    }
+    history.replaceState(null,'',location.pathname+location.search);
+    return true;
+  }
+  async function scoreSession(player, current) {
+    const stored = read(TOKEN_KEY,{});
+    const saved = stored.player === player ? stored : {};
+    const now = Date.now();
+    const expiry = token => typeof token === 'string' ? Number(token.split('.').at(-2)) || 0 : 0;
+    const accessUntil = expiry(saved.token), rememberUntil = expiry(saved.remember);
+    if (!pendingLogin && accessUntil > now + 7*day && rememberUntil > now + 30*day) {
+      if (read(UPGRADE_KEY,{}).player === player) write(UPGRADE_KEY,{});
+      return saved.token;
+    }
+    const proof = rememberUntil > now ? saved.remember : accessUntil > now ? saved.token : null;
+    let session;
+    if (pendingLogin?.player === player) {
+      session = await remote({action:'login',player,code:pendingLogin.code});
+    } else if (proof) {
+      try { session = await remote({action:'resume',player},proof); }
+      catch(error) {
+        if (error.status !== 401) throw error;
+        if (!current()) return null;
+        write(TOKEN_KEY,{});
+      }
+    }
+    if (!current()) return null;
+    const grant = read(UPGRADE_KEY,{});
+    if (!session && grant.player === player) {
+      try { session = await remote({action:'upgrade',...grant}); }
+      catch(error) {
+        if (error.status !== 403) throw error;
+        if (!current()) return null;
+        write(UPGRADE_KEY,{});
+        syncMessage = 'This link has expired or was used in another browser. Your scores are saved here.';
+        return null;
+      }
+    }
+    if (!current() || !session) return null;
+    if (!session.token || !session.remember) throw new Error('Score session unavailable');
+    write(TOKEN_KEY,{player,token:session.token,remember:session.remember});
+    if (tokenFor(player) !== session.token) {
+      syncMessage = 'This browser could not remember your login. Allow site storage to keep scores in sync.';
+      return null;
+    }
+    if (grant.player === player) write(UPGRADE_KEY,{});
+    pendingLogin=null;syncMessage='';
+    return session.token;
   }
   async function requestSync(force = false) {
-    const player = getSignedInUser(), token = tokenFor(player);
-    if (!SHARED_URL || !token) return;
+    const player = getSignedInUser(), attempt = loginAttempt;
+    if (!SHARED_URL || !player) return;
+    const current = () => attempt === loginAttempt && player === getSignedInUser();
     if (busy) { if (force) again=true; return; }
     if (!force && Date.now()-lastSync<20000) return;
     busy=true;lastSync=Date.now();
+    let token;
     try {
+      token = await scoreSession(player,current);
+      if (!current()) return;
+      if (!token) {connected=false;notifyChange();return;}
       const catalog = new Set(getKnownGames().map(game => game.id));
       const board = read(BOARD_KEY,{});
       const sent = scoresToSend(player, catalog, board).slice(0,64);
       const scores = sent.map(({id, gameId, player, score, unit, lowerIsBetter, meta}) =>
         ({id, gameId, player, score, unit, lowerIsBetter, meta:String(meta || '').slice(0,120)}));
       const received = await remote({action:'sync',scores},token);
-      if (token !== tokenFor(getSignedInUser())) return;
+      if (!current() || token !== tokenFor(player)) return;
       acceptBoard(received);
       const latest = read(BOARD_KEY, received);
       acknowledgeScores(player, sent, latest);
@@ -206,9 +274,13 @@
       clearTimeout(retryTimer);
       notifyChange();
     } catch (e) {
-      if (token !== tokenFor(getSignedInUser())) return;
+      if (!current() || (token && token !== tokenFor(player))) return;
       connected=false;
-      if(e.status===401){write(TOKEN_KEY,{});syncMessage='Sign in again to sync your scores.';}
+      if(e.status===401){
+        const saved=read(TOKEN_KEY,{});
+        if(token && saved.player===player && saved.remember){delete saved.token;write(TOKEN_KEY,saved);again=true;}
+        else {pendingLogin=null;write(TOKEN_KEY,{});syncMessage='Your scores are saved here. Sign in to the arcade to share them.';}
+      }
       else {syncMessage='Offline. This device will retry when it can reach the shared board.';
         clearTimeout(retryTimer);retryTimer=setTimeout(()=>requestSync(true),60000);}
       notifyChange();
@@ -304,7 +376,7 @@
       write(SCORES_KEY,storedRuns().filter(row=>row.player!==player||(gameId!=='all'&&row.gameId!==gameId)));
       notifyChange();return;
     }
-    if(!token)return;
+    if(!token||token.startsWith('sync.'))return;
     try{
       const board=await remote({action:'reset',game:gameId},token);
       if(token!==tokenFor(getSignedInUser()))return;
@@ -330,6 +402,8 @@
 
   window.addEventListener('storage', (e) => {
     if (e.key === AUTH_KEY || e.key === SCORES_KEY || e.key === BOARD_KEY || e.key === TOKEN_KEY) {
+      if (e.key === AUTH_KEY) {loginAttempt++;pendingLogin=null;connected=false;syncMessage='';requestSync(true);}
+      if (e.key === TOKEN_KEY && e.newValue) requestSync(true);
       notifyChange();
     }
   });
@@ -506,7 +580,6 @@
   function renderAuthArea(el) {
     const authArea = el.querySelector('#sb-auth-area');
     const signedUser = getSignedInUser();
-    const connecting = Boolean(SHARED_URL && signedUser && !tokenFor(signedUser));
 
     if (signedUser && !showSwitchForm) {
       authArea.innerHTML = `
@@ -516,7 +589,7 @@
             <span>Signed in as <strong>${escapeHtml(signedUser)}</strong></span>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
-            <button type="button" id="sb-switch-btn" class="btn" style="padding:5px 10px; font-size:12px;">${connecting ? 'Connect scores' : 'Switch Player'}</button>
+            <button type="button" id="sb-switch-btn" class="btn" style="padding:5px 10px; font-size:12px;">Switch Player</button>
             <button type="button" id="sb-signout-btn" class="btn" style="padding:5px 10px; font-size:12px;">Sign Out</button>
           </div>
         </div>
@@ -525,7 +598,7 @@
         showSwitchForm = true;
         loginErrorMsg = '';
         renderModal();
-        authArea.querySelector(connecting ? '#sb-code-input' : '#sb-name-input')?.focus();
+        authArea.querySelector('#sb-name-input')?.focus();
       });
       authArea.querySelector('#sb-signout-btn').addEventListener('click', () => {
         signOut();
@@ -543,15 +616,15 @@
 
     authArea.innerHTML = `
       ${pendingBanner}
-      <div class="sb-player-label">${connecting ? 'Connect scores for ' + escapeHtml(signedUser) : signedUser ? 'Switch Player' : 'Arcade Sign-In'}</div>
+      <div class="sb-player-label">${signedUser ? 'Switch Player' : 'Arcade Sign-In'}</div>
       <form id="sb-login-form" class="sb-login-form" autocomplete="off">
-        ${connecting ? '' : `<div class="sb-quick-names">
+        <div class="sb-quick-names">
           <button type="button" class="pill sb-pick-name" data-name="JOE">JOE</button>
           <button type="button" class="pill sb-pick-name" data-name="KIM">KIM</button>
-        </div>`}
-        <input id="sb-name-input" class="sb-input sb-input-initials" type="${connecting ? 'hidden' : 'text'}" maxlength="3" placeholder="JOE / KIM" aria-label="3-letter player name" ${connecting ? 'readonly' : 'required'} />
+        </div>
+        <input id="sb-name-input" class="sb-input sb-input-initials" type="text" maxlength="3" placeholder="JOE / KIM" aria-label="3-letter player name" required />
         <input id="sb-code-input" class="sb-input" type="password" placeholder="Secret code" aria-label="Secret code" required />
-        <button type="submit" class="btn btn-primary" style="padding:6px 13px; font-size:12.5px;">${connecting ? 'Connect scores' : 'Sign In'}</button>
+        <button type="submit" class="btn btn-primary" style="padding:6px 13px; font-size:12.5px;">Sign In</button>
         ${signedUser ? `<button type="button" id="sb-cancel-switch" class="btn" style="padding:6px 10px; font-size:12px;">Cancel</button>` : ''}
       </form>
       <div id="sb-login-error" class="sb-login-error"${loginErrorMsg ? '' : ' hidden'}>${escapeHtml(loginErrorMsg)}</div>
@@ -636,13 +709,14 @@
     const footerNote = el.querySelector('#sb-footer-note');
     const allScores = getAllScores();
 
-    footerNote.textContent = shareMessage || (!SHARED_URL ? 'Best score per player. Exchange a score link to include another device.' : '') || syncMessage || (!signedUser ? 'Sign in to see both players’ scores from every device.' :
-      !tokenFor(signedUser) ? 'Connect scores with your arcade code to include your other devices.' :
+    footerNote.textContent = profileNotice || shareMessage || (!SHARED_URL ? 'Best score per player. Exchange a score link to include another device.' : '') || syncMessage || (!signedUser ? 'Sign in to see both players’ scores from every device.' :
+      !tokenFor(signedUser) && !pendingLogin ? 'Scores are saved here. Open your private arcade link in this browser to share them.' :
       dirty ? 'Saving your best to the shared board…' : connected ? 'Shared across Joe’s and Kim’s devices.' : 'Checking the shared board…');
     const games = modalTab === 'all' ? known : known.filter(g=>g.id===modalTab);
     const mine = allScores.some(r=>r.player===signedUser && (modalTab==='all'||r.gameId===modalTab));
     clearBtn.textContent=modalTab==='all'?'Reset my scores':'Reset my game score';
-    clearBtn.hidden=!mine||(SHARED_URL&&!tokenFor(signedUser));
+    const activeToken=tokenFor(signedUser);
+    clearBtn.hidden=!mine||(SHARED_URL&&(!activeToken||activeToken.startsWith('sync.')));
     const shareBtn=el.querySelector('#sb-share');shareBtn.hidden=Boolean(SHARED_URL)||!signedUser||!getAllScores().some(r=>r.player===signedUser);
     const crowns={JOE:0,KIM:0};
     function table(game) {
@@ -691,6 +765,7 @@
     if (!modalEl) return;
     modalOpen = false;
     showSwitchForm = false;
+    profileNotice = '';
     modalEl.hidden = true;
   }
 
@@ -842,7 +917,8 @@
     syncMountedUI();
   }
 
-  queueMicrotask(()=>{requestSync(true);incoming=incomingScores();if(incoming)openModal('all');});
+  queueMicrotask(()=>{const profileLink=takeProfileLink();requestSync(true);incoming=incomingScores();if(incoming||profileLink)openModal('all');});
+  window.addEventListener('hashchange',()=>{if(takeProfileLink())openModal('all');});
   window.ArcadeScoreboard = {
     ALLOWED_USERS,
     getPlayers,
