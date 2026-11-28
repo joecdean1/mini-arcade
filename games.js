@@ -30,6 +30,19 @@ window.ARCADE_GAMES = [
     "addedAt": "2026-11-27"
   },
   {
+    "id": "ace-in-the-cup",
+    "title": "Ace in the Cup",
+    "tagline": "Golf pinball in 3D: beat the windmill, sink the cup on a raised green and play nine holes for a hole in one.",
+    "category": "Arcade",
+    "icon": "🏌️",
+    "gradient": "linear-gradient(135deg, #15803d 0%, #65a30d 55%, #eab308 100%)",
+    "controls": "Keyboard / Mouse / Touch",
+    "createdBy": "Claude",
+    "path": "games/ace-in-the-cup/index.html",
+    "version": "0cebc8460f43",
+    "addedAt": "2026-11-27"
+  },
+  {
     "id": "playhouse-pinball",
     "title": "Pee-wee’s Playhouse Pinball",
     "tagline": "Spell Conky’s secret word to start Chairry’s multiball party. Sweep all three bumpers for the big bonus.",
