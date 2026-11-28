@@ -4,6 +4,19 @@
 
 window.ARCADE_GAMES = [
   {
+    "id": "thunderworks-pinball",
+    "title": "Thunderworks Pinball",
+    "tagline": "A full 3D pinball table with real ball physics, ramps, multiball, modes and lightning light shows.",
+    "category": "Arcade",
+    "icon": "⚡",
+    "gradient": "linear-gradient(135deg, #f59e0b 0%, #7c3aed 55%, #0ea5e9 100%)",
+    "controls": "Keyboard / Mouse / Touch",
+    "createdBy": "Claude",
+    "path": "games/thunderworks-pinball/index.html",
+    "version": "b2a09952e7b8",
+    "addedAt": "2026-11-27"
+  },
+  {
     "id": "medieval-madness",
     "title": "Medieval Madness",
     "tagline": "Storm the castle, knock down trolls, and challenge the King of Payne on the 1997 pinball table.",
@@ -39,7 +52,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Mouse / Touch",
     "createdBy": "Claude",
     "path": "games/kresson-golf/index.html",
-    "version": "125718a8ddd2",
+    "version": "796ef116a10c",
     "addedAt": "2026-11-26"
   },
   {

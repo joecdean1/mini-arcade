@@ -1,0 +1,11 @@
+{
+  "id": "thunderworks-pinball",
+  "title": "Thunderworks Pinball",
+  "tagline": "A full 3D pinball table with real ball physics, ramps, multiball, modes and lightning light shows.",
+  "category": "Arcade",
+  "icon": "⚡",
+  "gradient": "linear-gradient(135deg, #f59e0b 0%, #7c3aed 55%, #0ea5e9 100%)",
+  "controls": "Keyboard / Mouse / Touch",
+  "createdBy": "Claude",
+  "addedAt": "2026-11-27"
+}
