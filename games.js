@@ -39,7 +39,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Mouse / Touch",
     "createdBy": "Claude",
     "path": "games/kresson-golf/index.html",
-    "version": "2c2131aa9c68",
+    "version": "125718a8ddd2",
     "addedAt": "2026-11-26"
   },
   {

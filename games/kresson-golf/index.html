@@ -17,7 +17,7 @@
     .controls-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
     .opt { display: flex; flex-direction: column; gap: 4px; }
     .opt > span { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-    .stage-wrap { position: relative; width: 100%; height: clamp(420px, calc(100vh - 300px), 700px); border-radius: 16px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: #101a14; }
+    .stage-wrap { position: relative; width: 100%; height: clamp(420px, calc(100vh - 285px), 1150px); border-radius: 16px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: #101a14; }
     #gl { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 
     /* swing strip under the board */
@@ -92,6 +92,28 @@
     #cardFoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     #cardTotal { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
+    /* big monitors: let the course use the room */
+    @media (min-width: 1400px) { .arcade-layout { max-width: min(96vw, 2100px); } }
+    /* theatre mode (the arcade's Maximize game button, or F): slim sidebar, compact rows, the board takes the rest */
+    @media (min-width: 861px) {
+      .arcade-maximized .arcade-layout { grid-template-columns: 178px minmax(0, 1fr); padding: 6px; gap: 8px; }
+      .arcade-maximized .instructions-panel { padding: 10px; gap: 10px; }
+      .arcade-maximized .instructions-panel .only-normal { display: none; }
+      .arcade-maximized .instructions-section { padding-top: 10px; gap: 7px; }
+      .arcade-maximized #holeNum { font-size: 34px; min-width: 26px; }
+      .arcade-maximized #holeMeta { font-size: 13.5px; }
+      .arcade-maximized #clubName { font-size: 15px; }
+      .arcade-maximized #clubRow .btn { width: 28px; height: 28px; }
+      .arcade-maximized .board-column { gap: 6px; overflow: hidden; }
+      .arcade-maximized .controls-row { align-items: center; }
+      .arcade-maximized .opt > span { display: none; }
+      .arcade-maximized #meterBox { padding: 7px 10px 6px; }
+      .arcade-maximized #meter { height: 24px; }
+      .arcade-maximized #meterHint { margin-top: 5px; }
+      .arcade-maximized .result-bar { min-height: 0; padding: 6px 14px; }
+      .arcade-maximized #bnH { font-size: 19px; display: inline; margin-right: 10px; }
+      .arcade-maximized #bnP { display: inline; }
+    }
     @media (max-width: 860px) {
       .swing-row { grid-template-columns: 1fr; }
       .stage-wrap { height: clamp(340px, 62vh, 560px); }
@@ -155,7 +177,7 @@
         <div id="best"></div>
       </div>
 
-      <div class="instructions-section">
+      <div class="instructions-section only-normal">
         <h2>How to Play</h2>
         <ul class="instructions-list">
           <li><strong>Aim</strong> — Drag on the course, use the arrows, or click the hole map.</li>
@@ -168,7 +190,7 @@
         </ul>
       </div>
 
-      <div class="instructions-section">
+      <div class="instructions-section only-normal">
         <h2>Shortcuts</h2>
         <div class="kbd-grid">
           <span class="kbd-keys"><kbd>Space</kbd></span><span>Swing (three presses)</span>
@@ -176,12 +198,13 @@
           <span class="kbd-keys"><kbd>Shift</kbd></span><span>Fine aim</span>
           <span class="kbd-keys"><kbd>↑</kbd><kbd>↓</kbd></span><span>Change club</span>
           <span class="kbd-keys"><kbd>V</kbd></span><span>Raise the camera</span>
+          <span class="kbd-keys"><kbd>F</kbd></span><span>Theatre mode</span>
           <span class="kbd-keys"><kbd>C</kbd></span><span>Scorecard</span>
           <span class="kbd-keys"><kbd>M</kbd></span><span>Sound</span>
         </div>
       </div>
 
-      <div class="sidebar-footer" style="font-size:11.5px; color:var(--muted); line-height:1.45;">
+      <div class="sidebar-footer only-normal" style="font-size:11.5px; color:var(--muted); line-height:1.45;">
         A fan-made tribute to Kresson Golf Course, Voorhees, NJ. Map data from OpenStreetMap contributors.
       </div>
     </aside>
@@ -1441,7 +1464,7 @@ var GOLFER = (function () {
     flash = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(fc), blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); flash.visible = false; scene.add(flash);
     if (CFG.pinSprite) {
       pinCv = document.createElement('canvas'); pinCv.width = 256; pinCv.height = 96; var ptx = new T.CanvasTexture(pinCv); ptx.encoding = T.sRGBEncoding;
-      pinSprite = new T.Sprite(new T.SpriteMaterial({ map: ptx, depthTest: false, depthWrite: false, sizeAttenuation: false, transparent: true, fog: false, toneMapped: false })); pinSprite.center.set(0.5, 0); pinSprite.scale.set(0.16, 0.06, 1); pinSprite.renderOrder = 6; pinSprite.visible = false; scene.add(pinSprite);
+      pinSprite = new T.Sprite(new T.SpriteMaterial({ map: ptx, depthTest: false, depthWrite: false, sizeAttenuation: false, transparent: true, fog: false, toneMapped: false })); pinSprite.center.set(0.5, 0); pinSprite.scale.set(0.125, 0.047, 1); pinSprite.renderOrder = 6; pinSprite.visible = false; scene.add(pinSprite);
     }
     buildTicks(); bind(); resize(); setLen('18');
     try { var b = JSON.parse(localStorage.getItem('kresson-best') || 'null'); if (b) $('best').textContent = 'Your best 18: ' + b.score + ' (' + rel(b.score - 68) + ')'; var d0 = localStorage.getItem('kresson-diff'); if (d0 != null) setDiff(+d0); var w0 = localStorage.getItem('kresson-who'); if (w0) setWho(w0); } catch (e) { }
@@ -1919,6 +1942,7 @@ var GOLFER = (function () {
       if (typing(e)) return;
       var k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = true;
       if ($('card').classList.contains('on')) { if (k === 'Escape' || k === 'c' || k === 'Enter' || k === 'Tab') { e.preventDefault(); hideCard(); } return; }
+      if (k === 'f' && !e.repeat && !e.metaKey && !e.ctrlKey) { var szb = document.querySelector('.arcade-size-button'); if (szb) { szb.click(); return; } }
       if (S.mode === 'menu') return;
       if (k === ' ' || k === 'Enter') { e.preventDefault(); if (!e.repeat) press(); }
       else if (k === 'ArrowUp' || k === 'w') { e.preventDefault(); changeClub(-1); }
