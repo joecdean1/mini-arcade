@@ -4,19 +4,6 @@
 
 window.ARCADE_GAMES = [
   {
-    "id": "toon-pinball",
-    "title": "Toon Pinball",
-    "tagline": "80s & 90s Saturday morning cartoon pinball with 4 retro table themes, multiball, and synth SFX.",
-    "category": "Arcade",
-    "icon": "🕹️",
-    "gradient": "linear-gradient(135deg, #16a34a 0%, #6366f1 52%, #f43f5e 100%)",
-    "controls": "Keyboard / Touch",
-    "createdBy": "Antigravity",
-    "path": "games/toon-pinball/index.html",
-    "version": "bbcdfed1a475",
-    "addedAt": "2026-11-26"
-  },
-  {
     "id": "playhouse-pinball",
     "title": "Pee-wee’s Playhouse Pinball",
     "tagline": "Spell Conky’s secret word to start Chairry’s multiball party. Sweep all three bumpers for the big bonus.",
@@ -30,19 +17,6 @@ window.ARCADE_GAMES = [
     "addedAt": "2026-11-26"
   },
   {
-    "id": "manta-run",
-    "title": "Manta Run",
-    "tagline": "Surf a deep-sea current, turn jellyfish into pearls, and lead a shoal of young mantas home.",
-    "category": "Arcade",
-    "icon": "🌊",
-    "gradient": "linear-gradient(135deg, #0c3449 0%, #176e75 56%, #8bc9a1 100%)",
-    "controls": "Keyboard or touch",
-    "createdBy": "Codex",
-    "path": "games/manta-run/index.html",
-    "version": "f270d86ab1ea",
-    "addedAt": "2026-11-26"
-  },
-  {
     "id": "kresson-golf",
     "title": "Kresson Golf",
     "tagline": "Play all 18 holes of Kresson Golf Course in 3D, solo or head to head, with a three-tap swing, animated golfers and real ball flight.",
@@ -52,7 +26,7 @@ window.ARCADE_GAMES = [
     "controls": "Keyboard / Mouse / Touch",
     "createdBy": "Claude",
     "path": "games/kresson-golf/index.html",
-    "version": "69e8e7892045",
+    "version": "00df37db29a7",
     "addedAt": "2026-11-26"
   },
   {
